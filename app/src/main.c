@@ -46,6 +46,7 @@ void *memcpy(void*d,const void*s,UP n){unsigned char*a=d;const unsigned char*b=s
 #define COUNT(a) ((int)(sizeof(a)/sizeof((a)[0])))
 static H mainwin,maincombo,subcombo,iconcombo,folderedit,genmain,tabwin;
 static int activeTab,genReady,pendingGenerate,launchingAutomatically,generatedFallback;
+static H gensub,importsub;
 static H importmain,importedit,importbrowse,importload,importdelete,importsample;
 static W importPath[1024],loadedPath[1024];
 static int imported,sampled,waitingSample,thumbLeft,thumbTop,thumbWidth,thumbHeight,traceValid,colorReady;
@@ -84,15 +85,25 @@ static void fillicons(int preferred){
  }
  setsel(iconcombo,chosen);ready=0;refreshgrid(1);
 }
+static void auxsubs(void){
+ int m=sel(maincombo),v=sel(subcombo);
+ if(m<0||m>=COUNT(menus))return;
+ H boxes[]={gensub,importsub};
+ for(int j=0;j<2;j++)if(boxes[j]){
+  SendMessageW(boxes[j],0x14b,0,0);
+  for(int i=0;i<menus[m].count;i++)add(boxes[j],menus[m].subs[i].name);
+  setsel(boxes[j],v>=0&&v<menus[m].count?v:0);
+ }
+}
 static void subs(void){
  int m=sel(maincombo);if(m<0||m>=COUNT(menus))return;
  SendMessageW(subcombo,0x14b,0,0);
  for(int i=0;i<menus[m].count;i++)add(subcombo,menus[m].subs[i].name);
- setsel(subcombo,0);fillicons(menus[m].subs[0].icons[0]);
+ setsel(subcombo,0);fillicons(menus[m].subs[0].icons[0]);auxsubs();
 }
 static void subchanged(void){
  int m=sel(maincombo),s=sel(subcombo);
- if(m>=0&&m<COUNT(menus)&&s>=0&&s<menus[m].count)fillicons(menus[m].subs[s].icons[0]);
+ if(m>=0&&m<COUNT(menus)&&s>=0&&s<menus[m].count){fillicons(menus[m].subs[s].icons[0]);auxsubs();}
 }
 static void over(unsigned char*d,const unsigned char*s){
  int a=s[3],b=d[3],oa=a*255+b*(255-a);
@@ -203,6 +214,7 @@ static void savepng(void){
  persist();
  W base[256]={0},cn[80],path[1024],num[16];
  slug(base,menus[m].name,256);cat(base,L"-",256);
+ if(activeTab&&s>=0&&s<menus[m].count){slug(base,menus[m].subs[s].name,256);cat(base,L"-",256);}
  if(activeTab==2){cat(base,L"Generated-",256);slug(base,customText,256);}
  else if(activeTab==1){
   const W *name=loadedPath;for(int i=0;loadedPath[i];i++)if(loadedPath[i]=='\\'||loadedPath[i]=='/')name=loadedPath+i+1;
@@ -283,7 +295,7 @@ static void setright(void){
  W t[160];
  if(running){copy(t,L"Ollama ",160);cat(t,ollamaVersion,160);}
  else copy(t,installed?L"Ollama stopped":L"Ollama unavailable",160);
- cat(t,L" | v0.2.1, 18 Dec 2026",160);
+ cat(t,L" | v0.2.2, 18 Dec 2026",160);
  SetWindowTextW(previewbtn,t);InvalidateRect(previewbtn,0,1);
 }
 static H newdialog(int kind,const W*title,int cw,int ch){
@@ -336,7 +348,7 @@ static void aboutdialog(void){
  H d=newdialog(2,L"About SC4 Icon Studio",310,286);if(!d)return;
  H ic=child(d,L"STATIC",L"",3,22,20,48,48,0);SendMessageW(ic,0x170,(UP)appicon,0);
  H title=child(d,L"STATIC",L"SC4 Icon Studio",0,82,16,224,38,0);SendMessageW(title,0x30,(UP)titlefont,1);
- child(d,L"STATIC",L"Version 0.2.1  |  18 Dec 2026",0,84,56,220,22,0);
+ child(d,L"STATIC",L"Version 0.2.2  |  18 Dec 2026",0,84,56,220,22,0);
  child(d,L"STATIC",L"Create Maxis-inspired four-state menu icons",0,22,88,282,20,0);
  child(d,L"STATIC",L"Based on Panda's Circle Template",0,22,110,282,20,0);
  licenseLink=child(d,L"STATIC",L"License",0x100,22,138,64,22,311);
@@ -401,6 +413,7 @@ static IP dialogproc(H h,U msg,UP wp,IP lp){
  if(msg==0x111){
   int id=wp&65535;
   if(dialogKind==4&&(id==510||id==511)){sfcommand(id);return 0;}
+  if(dialogKind==4&&id==513&&!sfSending){sfbrowser();return 0;}
   if(id==311||id==312){ShellExecuteW(h,L"open",L"https://metrocitycentre.github.io/",0,0,1);return 0;}
   if(id==302)browse();
   if(id==303){manageollama();return 0;}
@@ -415,7 +428,7 @@ static IP dialogproc(H h,U msg,UP wp,IP lp){
   if(id==310&&dialogKind==3){cancelrequest();return 0;}
   if(id==307||id==308){closedialog();return 0;}
  }
- if(msg==0x10){if(h==eggwin){closeegg();return 0;}if(dialogKind==3)cancelrequest();else closedialog();return 0;}
+ if(msg==0x10){if(dialogKind==4&&sfSending)return 0;if(h==eggwin){closeegg();return 0;}if(dialogKind==3)cancelrequest();else closedialog();return 0;}
  if(msg==0x0f&&dialogKind==2&&h==dialogwin){
   PAINT p;H dc=BeginPaint(h,&p);BMI bi={0};bi.size=40;bi.width=logoWidth;bi.height=-logoHeight;bi.planes=1;bi.bits=32;
   StretchDIBits(dc,22,196,250,32,0,0,logoWidth,logoHeight,logoPixels,&bi,0,0x00cc0020);EndPaint(h,&p);return 0;
@@ -434,6 +447,11 @@ static void gentext(void){
   return;
  }
  WideCharToMultiByte(65001,0,customText,-1,requestText,sizeof(requestText),0,0);
+ menuContext[0]=0;int m=sel(genmain),sub=sel(gensub);
+ if(m>=0&&m<COUNT(menus)&&sub>=0&&sub<menus[m].count){
+  W context[160];copy(context,menus[m].name,160);cat(context,L" / ",160);cat(context,menus[m].subs[sub].name,160);
+  WideCharToMultiByte(65001,0,context,-1,menuContext,sizeof(menuContext),0,0);
+ }
  __atomic_store_n(&cancelGeneration,0,__ATOMIC_RELEASE);__atomic_store_n(&vectorAttempt,1,__ATOMIC_RELEASE);busy=1;dirty=1;failure[0]=0;status(L"Generating with Ollama...");logline("Generation started");
  SetWindowTextW(generatebtn,L"Generating...please wait");EnableWindow(textedit,0);EnableWindow(generatebtn,0);
  generatingdialog();
@@ -458,7 +476,7 @@ static void drawtab(const DRAWITEM*d){
  edge=(RECT){r.l,r.t,r.l+1,r.b};fillcolor(dc,edge,0x00b9b9b9);
  edge=(RECT){r.r-1,r.t,r.r,r.b};fillcolor(dc,edge,0x00b9b9b9);
  edge=(RECT){r.l,r.b-1,r.r,r.b};fillcolor(dc,edge,selected?0x00ffffff:0x00b9b9b9);
- H old=SelectObject(dc,selected?tabfont:GetStockObject(17));SetBkMode(dc,1);SetTextColor(dc,(d->id!=120&&!installed)?0x00888888:0x00202020);
+ H old=SelectObject(dc,selected?tabfont:GetStockObject(17));SetBkMode(dc,1);SetTextColor(dc,(d->id!=120&&!aiReady)?0x00888888:0x00202020);
  const W*name=d->id==120?L"Choose an Icon":d->id==121?L"Import an Icon":L"Generate an Icon";
  DrawTextW(dc,name,-1,&r,0x25);if(old)SelectObject(dc,old);
 }
@@ -471,7 +489,7 @@ static H pagecontrol(int page,const W*cls,const W*txt,U style,int x,int y,int w,
  return c;
 }
 #include "grid.c"
-static int tabavailable(int page){return page==0||installed;}
+static int tabavailable(int page){return page==0||aiReady;}
 static void switchpage(int page){
  if(page<0||page>2||!tabavailable(page))return;
  int m=sel(activeTab==2?genmain:activeTab==1?importmain:maincombo);
@@ -516,25 +534,29 @@ static IP wndproc(H h,U msg,UP wp,IP lp){
   gridReady=1;
   pagecontrol(2,L"STATIC",L"Select the Main Menu template",0,42,123,708,20,0);
   genmain=pagecontrol(2,L"COMBOBOX",L"",0x00210003,42,145,708,220,113);
-  pagecontrol(2,L"STATIC",L"Generative Text",0,42,179,708,20,0);
-  textedit=pagecontrol(2,L"EDIT",L"",0x00810080,42,200,708,26,109);
+  pagecontrol(2,L"STATIC",L"Submenu",0,42,179,708,20,0);
+  gensub=pagecontrol(2,L"COMBOBOX",L"",0x00210003,42,200,708,220,135);
+  pagecontrol(2,L"STATIC",L"Generative Text",0,42,234,708,20,0);
+  textedit=pagecontrol(2,L"EDIT",L"",0x00810080,42,255,708,26,109);
   SendMessageW(textedit,0xc5,120,0);
-  generatebtn=pagecontrol(2,L"BUTTON",L"Generate",0x10000,42,234,210,30,110);
+  generatebtn=pagecontrol(2,L"BUTTON",L"Generate",0x10000,42,291,210,30,110);
   pagecontrol(1,L"STATIC",L"Select the Main Menu template",0,42,123,343,20,0);
   importmain=pagecontrol(1,L"COMBOBOX",L"",0x00210003,42,145,343,220,114);
+  pagecontrol(1,L"STATIC",L"Submenu",0,42,179,343,20,0);
+  importsub=pagecontrol(1,L"COMBOBOX",L"",0x00210003,42,200,343,220,136);
   pagecontrol(1,L"STATIC",L"Image file (JPG, GIF or PNG)",0,404,123,346,20,0);
   importedit=pagecontrol(1,L"EDIT",L"",0x00810080|0x800,404,145,254,26,115);
   importbrowse=pagecontrol(1,L"BUTTON",L"Browse...",0x10000,662,145,88,26,116);
-  importload=pagecontrol(1,L"BUTTON",L"Import",0x10000,42,191,110,28,117);
-  importdelete=pagecontrol(1,L"BUTTON",L"Delete",0x10000,160,191,110,28,118);
-  importsample=pagecontrol(1,L"BUTTON",L"Trace image",0x10000,42,231,160,30,119);
+  importload=pagecontrol(1,L"BUTTON",L"Import",0x10000,42,237,110,28,117);
+  importdelete=pagecontrol(1,L"BUTTON",L"Delete",0x10000,160,237,110,28,118);
+  importsample=pagecontrol(1,L"BUTTON",L"Trace image",0x10000,42,271,160,30,119);
   EnableWindow(importdelete,0);EnableWindow(importsample,0);
-  colorCheck=pagecontrol(1,L"BUTTON",L"Keep imported colours",0x10000|3,42,268,250,24,126);
+  colorCheck=pagecontrol(1,L"BUTTON",L"Keep imported colours",0x10000|3,42,308,250,24,126);
   pagecontrol(1,L"STATIC",L"Original",1,438,293,88,20,0);
-  pagecontrol(1,L"STATIC",L"Import tips",0,42,317,708,20,0);
- pagecontrol(1,L"STATIC",L"• Browse for a JPG, GIF or PNG.\n• Import, then select Trace image.\n• Review the main preview.",0,42,341,230,76,0);
- pagecontrol(1,L"STATIC",L"• Use a simple silhouette.\n• Prefer a transparent background.\n• Strong contrast works best.",0,280,341,235,76,0);
- pagecontrol(1,L"STATIC",L"• Photos may trace poorly.\n• Fine details can disappear.\n• Try Keep imported colours for photos.",0,522,341,234,76,0);
+  pagecontrol(1,L"STATIC",L"Import tips",0,42,341,708,20,0);
+ pagecontrol(1,L"STATIC",L"• Browse for a JPG, GIF or PNG.\n• Import, then select Trace image.\n• Review the main preview.",0,42,363,230,64,0);
+ pagecontrol(1,L"STATIC",L"• Use a simple silhouette.\n• Prefer a transparent background.\n• Strong contrast works best.",0,280,363,235,64,0);
+ pagecontrol(1,L"STATIC",L"• Photos may trace poorly.\n• Fine details can disappear.\n• Try Keep imported colours for photos.",0,522,363,234,64,0);
   for(int j=1;j<3;j++)for(int i=0;i<pageCounts[j];i++)ShowWindow(pages[j][i],0);
   control(L"BUTTON",L"Refresh preview",0x10000,588,444,180,32,104);
   savebtn=control(L"BUTTON",L"Save PNG",0x10000,588,486,180,32,105);
@@ -542,8 +564,8 @@ static IP wndproc(H h,U msg,UP wp,IP lp){
   const W*labels[]={L"Disabled",L"Normal",L"Active",L"Highlighted"};
   for(int i=0;i<4;i++)control(L"STATIC",labels[i],1,24+132*i,580,132,24,0);
   control(L"STATIC",L"",0x10,0,617,792,2,0);
-  statuswin=control(L"STATIC",L"READY",0,24,628,420,24,0);
-  previewbtn=control(L"STATIC",L"Ollama unavailable | v0.2.1, 18 Dec 2026",2,450,628,318,24,0);
+  statuswin=control(L"STATIC",L"Starting...",0,24,628,420,24,0);
+  previewbtn=control(L"STATIC",L"Ollama unavailable | v0.2.2, 18 Dec 2026",2,450,628,318,24,0);
   for(int i=0;i<COUNT(menus);i++){add(maincombo,menus[i].name);add(genmain,menus[i].name);add(importmain,menus[i].name);}
   setsel(maincombo,0);setsel(genmain,0);setsel(importmain,0);subs();initializing=0;generate();aicontrols();
   logline("Application window initialized");status(L"Checking Ollama installation...");
@@ -567,8 +589,13 @@ static IP wndproc(H h,U msg,UP wp,IP lp){
   if(id==130&&notify==0x300){refreshgrid(1);return 0;}
   if(id==131||id==132){gridPage+=id==131?-1:1;refreshgrid(0);return 0;}
   if(id>=400&&id<415){selectgrid(id-400);return 0;}
-  if(id==114&&notify==1){generate();status(L"Main menu updated.");}
-  if(id==113&&notify==1){generate();status(L"Main menu updated.");}
+  if((id==114||id==113)&&notify==1){
+   int m=sel(id==114?importmain:genmain);setsel(maincombo,m);setsel(genmain,m);setsel(importmain,m);
+   subs();generate();status(L"Main menu updated.");return 0;
+  }
+  if((id==135||id==136)&&notify==1){
+   setsel(subcombo,sel(id==135?gensub:importsub));subchanged();generate();status(L"Submenu updated.");return 0;
+  }
   if(id==109&&notify==0x300&&!initializing){dirty=1;EnableWindow(savebtn,0);}
   if(id==110&&notify==0)gentext();
   if(id==116){pickimage();}
@@ -601,6 +628,7 @@ static IP wndproc(H h,U msg,UP wp,IP lp){
  if(msg==0x2b&&lp){DRAWITEM*d=(DRAWITEM*)lp;if(d->id>=120&&d->id<=122){drawtab(d);return 1;}
   if(d->id>=400&&d->id<415){drawgrid(d);return 1;}}
  if(msg==0x138){SetBkColor((H)wp,0x00ffffff);return (IP)GetSysColorBrush(5);}
+ if(msg==0x8007){sfsubmitted();return 0;}
  if(msg==0x8006){
   managing=0;probing=1;H t=CreateThread(0,0,startworker,0,0,0);
   if(t)CloseHandle(t);else probing=0;return 0;
@@ -611,14 +639,16 @@ static IP wndproc(H h,U msg,UP wp,IP lp){
    SetWindowTextW(ollamaButton,installed?L"Reinstall/Update Ollama":L"Install Ollama");
    SetWindowTextW(ollamaInfo,installed?L"Checks for updates, then offers reinstall.":L"Ollama is required for Generated and Imported Icons");
   }
-  EnableWindow(tabbuttons[1],installed);EnableWindow(tabbuttons[2],installed);
+  EnableWindow(tabbuttons[1],aiReady);EnableWindow(tabbuttons[2],aiReady);
   InvalidateRect(tabbuttons[1],0,1);InvalidateRect(tabbuttons[2],0,1);logline(running?"Ollama running":installed?"Ollama installed, not running":"Ollama not found");
-  status(running?(hasModel?L"READY | Ollama connected.":L"READY | Ollama running; model missing."):installed?L"READY | Ollama installed, stopped.":L"READY | Ollama not installed.");
-  if(installed){launchingAutomatically=1;startai();aicontrols();}
+  status(running?L"Ollama connected. Loading model...":installed?L"Starting Ollama...":L"Ollama not installed. Use File > Settings.");
+  if(installed||running){launchingAutomatically=1;startai();aicontrols();}
   return 0;
  }
  if(msg==0x8002){
   aistartresult((IP)wp);aicontrols();setright();
+  EnableWindow(tabbuttons[1],aiReady);EnableWindow(tabbuttons[2],aiReady);
+  InvalidateRect(tabbuttons[1],0,1);InvalidateRect(tabbuttons[2],0,1);
   int go=pendingGenerate&&aiReady&&activeTab==2;pendingGenerate=launchingAutomatically=0;
   if(go)gentext();return 0;
  }
@@ -655,7 +685,7 @@ extern int InitCommonControlsEx(const ICC*);
 void entry(void){
 
  GPSTART gp={1,0,0,0};GdiplusStartup(&gpToken,&gp,0);
- CoInitializeEx(0,2);inst=GetModuleHandleW(0);settings();if(logEnabled){prunelog();logline("SC4 Icon Studio v0.2.1 starting");}
+ CoInitializeEx(0,2);inst=GetModuleHandleW(0);settings();if(logEnabled){prunelog();logline("SC4 Icon Studio v0.2.2 starting");}
  appicon=LoadImageW(inst,(const W*)(UP)1,1,48,48,0);
  tabfont=CreateFontW(-15,0,0,0,700,0,0,0,1,0,0,5,0,L"Segoe UI");
  linkfont=CreateFontW(-12,0,0,0,400,0,1,0,1,0,0,5,0,L"Segoe UI");

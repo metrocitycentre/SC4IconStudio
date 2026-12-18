@@ -1,0 +1,24 @@
+Main Menu/Template Layer,Submenus
+Landscape,Terrain
+Landscape,Flora
+Landscape,Fauna
+Landscape,Custom
+Zoning,Residential
+Zoning,Commercial
+Zoning,Industrial
+Transportation,Roads
+Transportation,Highways and Ramps
+Transportation,Rails and Depots
+Transportation,Miscellaneous Transport
+Transportation,Airport
+Transportation,Water Transport
+Utilities,Power Systems
+Utilities,Water Systems
+Utilities,Sanitation Systems
+Civic,Police
+Civic,Fire
+Civic,Educational
+Civic,Hospitals and Clinics
+Civic,Landmarks
+Civic,Rewards
+Civic,Parks

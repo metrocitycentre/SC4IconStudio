@@ -11,7 +11,7 @@ static W customText[256];
 static unsigned char customSprite[3872],hiMask[176*176];
 static int customActive,dirty,busy;
 static int aiReady,modelUsed,vectorAttempt;
-static char requestText[1024],reply[32768],drawing[4096];
+static char menuContext[160],requestText[1024],reply[32768],drawing[4096];
 static int clamp(int v,int a,int b){return v<a?a:v>b?b:v;}
 static const char* skip(const char*p){while(*p==' '||*p=='\t'||*p=='\r'||*p=='\n')p++;return p;}
 static int number(const char**pp){
@@ -159,6 +159,7 @@ static void builddrawingrequest(int attempt,const char*reason){
  n=jsontext(body,n,sizeof(body),instructions);
  n=append(body,n,sizeof(body),"\",\"prompt\":\"");
  n=jsontext(body,n,sizeof(body),requestText);
+ if(menuContext[0]){n=append(body,n,sizeof(body),". Menu context: ");n=jsontext(body,n,sizeof(body),menuContext);}
  if(attempt>0){
   n=append(body,n,sizeof(body),". Previous attempt was invalid: ");
   n=jsontext(body,n,sizeof(body),reason);

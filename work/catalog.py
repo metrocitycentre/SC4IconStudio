@@ -1,142 +1,59 @@
-import re
-names=re.findall(r'"([^"]+)"',open('app/src/sprites.h').readline())
+"""Build the menu order from the supplied CSV and bind icons to PSD layer names."""
+import csv,re,json
+from pathlib import Path
+names=re.findall(r'"([^"]+)"',Path('app/src/sprites.h').read_text().splitlines()[0])
 lookup={n.lower():i for i,n in enumerate(names)}
-data={
-'Parks':(0,'''
-Fairground|Ferris wheel;Amusement arcade;Fairground lights;Water park
-Green Spaces|Park trees;Tree;Botanical garden;Forest reserve;Dog park
-Plazas|Fountain;Formal plaza;Memorial plaza;Park arch;Kiosk
-Sports Grounds|Stadium;Soccer grounds;Tennis court;Basketball court;Golf
-Playgrounds|Playground;Children play area;Water playground;Splash pad
-Paths|Park path;Pedestrian path;Cycle path;Nature trail
-Water Features|Pond and reeds;Fountain;Splash pad;Waterfront park
-Lighting|Park lighting;Street lamp;Fairground lights
-Street Furniture|Bench;Picnic table;Kiosk;Street lamp
-Gardens|Botanical garden;Rose garden;Greenhouse;Park trees
-Agriculture|Agriculture wheat;Agricultural farm;Farm greenhouse
-Waterfront|Waterfront park;Pond and reeds;Harbour park
-'''),
-'Airport':(1,'''
-Space Transportation|Space shuttle;Space launch pad;Radar dish;Airport control tower
-Terminals|Airport terminal;Airplane;Airport hotel;Airport cargo terminal
-Runways|Runway;Airplane;Helipad;Airport terminal lights
-Cargo|Cargo airport;Airport cargo terminal;Shipping container;Delivery truck
-Control & Radar|Airport control tower;Airport radar;Radar dish;Radio tower
-Services|Fuel station;Airport parking;Fire aircraft;Airport hotel
-'''),
-'Roads':(1,'''
-Streets|Road;Car;Traffic light;Road maintenance
-Bridges|Bridge;Suspension bridge;Rail bridge
-Parking|Parking;Accessible parking;Cycle parking;Park and ride
-Traffic Control|Traffic light;Road;Power pylon;Rail crossing
-Pedestrian Routes|Pedestrian path;Park path;Bridge;Accessible access
-Cycling|Bicycle;Cycle path;Cycle parking
-Lighting|Road lighting;Street lamp;Power pylon
-'''),
-'Mass Transit':(1,'''
-Bus|Bus;Bus depot;School bus;Bus interchange
-Rail|Train;Electric train;Freight rail;Rail tracks
-Subway|Train;Public transport hub;Accessible station
-Tram & Light Rail|Tram stop;Electric train;Rail tracks
-Stations|Public transport hub;Accessible station;Rail parking;Bus interchange
-Park and Ride|Park and ride;Rail parking;Cycle parking
-Depots|Bus depot;Freight depot;Snow depot
-'''),
-'Seaport':(1,'''
-Ports|Ship;Cargo ship;Container terminal;Shipping container
-Ferries|Ferry terminal;Ship;Ferry harbour
-Marinas|Sailboat;Marina services;Anchor;Lighthouse
-Canals|Canal lock;Dam;Seawall
-Seawalls|Seawall;Bridge;Lighthouse
-Freight|Container terminal;Cargo ship;Freight rail
-'''),
-'Utilities':(2,'''
-Power|Power;Power pylon;Power substation;Fossil power plant
-Renewable Energy|Wind turbine;Solar panels;Wind farm;Hydroelectric station;Geothermal power
-Fossil Energy|Fossil power plant;Fuel station;Factory
-Water|Water drop;Water tower;Water pumping station;Dam
-Waste|Waste bin;Recycling;Waste collection;Landfill
-'''),
-'Power':(2,'''
-Fossil & Nuclear|Fossil power plant;Nuclear power plant;Factory
-Solar|Solar panels;Solar house;Solar office;Solar park
-Wind|Wind turbine;Wind farm;Windmill
-Hydroelectric|Hydroelectric station;Dam;Geothermal power
-Grid & Storage|Power substation;Power pylon;Battery storage
-'''),
-'Water':(2,'''
-Supply|Water drop;Water tower;Water pumping station
-Treatment|Water treatment;Sewage works;Wastewater plant;Desalination plant
-Reservoirs|Dam;Pond and reeds;Water drop
-Pumping|Water pumping station;Water utility;Water tower
-'''),
-'Garbage':(2,'''
-Collection|Waste bin;Waste collection;Delivery truck
-Recycling|Recycling;Recycling truck;Recycling centre
-Landfills|Landfill;Waste bin;Waste collection
-Treatment|Wastewater plant;Fossil power plant;Recycling centre
-'''),
-'Zoning':(3,'''
-Residential|House;Apartment tower;Solar house
-Commercial|Office building;Shop;Commercial tower;Market stall
-Industrial|Factory;Warehouse;Industrial warehouse
-Mixed Use|Commercial tower;Apartment parking;Market stall
-'''),
-'Civic':(4,'''
-Government|Courthouse;Civic hall;City hall;Monument
-Education|School;Graduation cap;University campus;Public library
-Health|Hospital;Medical cross;Emergency clinic
-Police|Police shield;Police station;Police headquarters
-Fire|Fire station;Fire hydrant;Fire department
-Community Services|Community centre;Post office;Civic hall
-'''),
-'Landmarks':(4,'''
-Monuments|Monument;Monument statue;Heritage landmark;Park arch
-Museums|Museum;Science museum;Art gallery;Air museum
-Entertainment|Music;Cinema;Theatre masks;Performing arts centre
-Skyscrapers|Apartment tower;Commercial tower;Office building
-Broadcasting|Television studio;Radio station;Broadcast tower site
-Cultural Venues|Theatre masks;Music venue;Art gallery;Cinema
-Historic Sites|Lighthouse;Clock tower;Church;Heritage landmark
-Tourism|Hotel bed;Restaurant;Landmark star;Museum
-'''),
-'Education':(4,'''
-Elementary Schools|School;School bus;Medical school
-High Schools|School;Graduation cap;Sports centre
-Higher Education|University campus;Graduation cap;Science microscope
-Libraries|Library book;Public library;Library building
-Museums|Museum;Science museum;Art gallery
-Research|Medical research;Science microscope;Server rack
-'''),
-'Health':(4,'''
-Hospitals|Hospital;Hospital building;Hospital bed;Research hospital
-Clinics|Medical cross;Emergency clinic;Medical school
-Emergency Care|Emergency hospital;Emergency clinic;Hospital bed
-Research|Medical research;Science microscope;Research hospital
-'''),
-'Police':(4,'''
-Police Stations|Police shield;Police station;Police headquarters
-Courts|Courthouse;Civic hall;City hall
-Operations|Police helicopter base;Police shield;Car
-'''),
-'Fire':(4,'''
-Fire Stations|Fire station;Fire department;Fire flame
-Hydrants|Fire hydrant;Water tower;Water drop
-Air Response|Fire aircraft;Airplane;Airport control tower
-'''),
+# Curated icon suggestions for each standard submenu. Ring colour follows the
+# main menu's named PSD layer, regardless of the selected submenu.
+suggestions={
+'Landscape':{
+ 'Terrain':'Mountain;Park path;Dam;Pond and reeds',
+ 'Flora':'Tree;Park trees;Botanical leaf;Botanical garden;Forest reserve',
+ 'Fauna':'Dog park;Tree leaf;Nature trail',
+ 'Custom':'Park trees;Fountain;Public garden;Harbour park'},
+'Zoning':{
+ 'Residential':'House;Apartment tower;Solar house',
+ 'Commercial':'Office building;Shop;Commercial tower;Market stall',
+ 'Industrial':'Factory;Warehouse;Industrial warehouse'},
+'Transportation':{
+ 'Roads':'Road;Car;Traffic light;Road maintenance;Bridge',
+ 'Highways and Ramps':'Road;Car;Bridge;Traffic light;Road maintenance',
+ 'Rails and Depots':'Train;Electric train;Rail tracks;Freight rail;Rail bridge',
+ 'Miscellaneous Transport':'Bus;Taxi;Bicycle;Public transport hub;Space shuttle;Space launch pad',
+ 'Airport':'Airport terminal;Airplane;Runway;Airport control tower;Airport radar',
+ 'Water Transport':'Ship;Cargo ship;Ferry terminal;Sailboat;Marina services'},
+'Utilities':{
+ 'Power Systems':'Power;Power pylon;Solar panels;Wind turbine;Nuclear power plant',
+ 'Water Systems':'Water drop;Water tower;Water pumping station;Dam;Water treatment',
+ 'Sanitation Systems':'Waste bin;Recycling;Waste collection;Landfill;Wastewater plant'},
+'Civic':{
+ 'Police':'Police shield;Police station;Police headquarters;Police helicopter base',
+ 'Fire':'Fire station;Fire department;Fire hydrant;Fire aircraft',
+ 'Educational':'School;Graduation cap;University campus;Public library',
+ 'Hospitals and Clinics':'Hospital;Emergency clinic;Medical cross;Research hospital',
+ 'Landmarks':'Monument;City hall;Museum;Landmark star;Commercial tower',
+ 'Rewards':'Landmark star;Monument statue;Civic hall;Heritage landmark',
+ 'Parks':'Ferris wheel;Park trees;Playground;Fountain;Sports centre'}
 }
-def ws(s):return 'L"'+s.replace('"','\\"')+'"'
-out=['typedef struct {const W *name;int count;int icons[10];} Sub;','typedef struct {const W *name;int ring;const Sub *subs;int count;} Menu;']
-for k,(name,(ring,lines)) in enumerate(data.items()):
- rows=[]
- for row in lines.strip().splitlines():
-  label,icons=row.split('|');ids=[lookup[x.strip().lower()] for x in icons.split(';')]
-  assert len(ids)<=10
-  rows.append('{'+ws(label)+','+str(len(ids))+',{'+','.join(map(str,ids))+'}}')
- out.append('static const Sub sub%d[]={%s};'%(k,','.join(rows)))
+with open('assets/mainmenu_list-csv.csv',encoding='utf-8-sig',newline='') as f:
+ rows=list(csv.DictReader(f))
+menus={}
+for row in rows:
+ m=row['Main Menu/Template Layer'];s=row['Submenus']
+ menus.setdefault(m,[]).append(s)
+assert set(menus)==set(suggestions)
+out=['typedef struct {const W *name;int count;int icons[10];} Sub;',
+     'typedef struct {const W *name;int ring;const Sub *subs;int count;} Menu;']
+ws=lambda s:'L'+json.dumps(s,ensure_ascii=True)
+for i,(m,subs) in enumerate(menus.items()):
+ entries=[]
+ for s in subs:
+  ids=[lookup[x.strip().lower()] for x in suggestions[m][s].split(';')]
+  entries.append('{'+ws(s)+','+str(len(ids))+',{'+','.join(map(str,ids))+'}}')
+ out.append('static const Sub sub%d[]={%s};'%(i,','.join(entries)))
 out.append('static const Menu menus[]={')
-for k,(name,(ring,_)) in enumerate(data.items()):
- out.append('{%s,%d,sub%d,sizeof(sub%d)/sizeof(Sub)},'%(ws(name),ring,k,k))
+for i,m in enumerate(menus):
+ out.append('{%s,%d,sub%d,sizeof(sub%d)/sizeof(Sub)},'%(ws(m),i,i,i))
 out.append('};')
-open('app/src/catalog.h','w').write('\n'.join(out)+'\n')
-print(len(data),'menus',sum(len(x.strip().splitlines()) for _,x in data.values()),'submenus',len(names),'icons')
+Path('app/src/catalog.h').write_text('\n'.join(out)+'\n')
+print(f'{len(menus)} menus, {len(rows)} submenus, {len(names)} icons')

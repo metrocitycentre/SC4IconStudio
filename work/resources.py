@@ -11,10 +11,10 @@ def block(key,value=b'',kind=1,children=()):
  b=pad(b+value)
  for c in children:b=pad(b+c)
  return p16(len(b))+b[2:]
-fixed=struct.pack('<13I',0xfeef04bd,0x10000,0x00000001,0x00020001,0x00000001,0x00020001,0x3f,0,0x40004,1,0,0,0)
+fixed=struct.pack('<13I',0xfeef04bd,0x10000,0x00000001,0x00020002,0x00000001,0x00020002,0x3f,0,0x40004,1,0,0,0)
 # version 0.1.2
-fixed=struct.pack('<13I',0xfeef04bd,0x10000,0,0x00020001,0,0x00020001,0x3f,0,0x40004,1,0,0,0)
-strings={'CompanyName':'SC4 Icon Studio','FileDescription':'SC4 Icon Studio','FileVersion':'0.2.1','ProductName':'SC4 Icon Studio','ProductVersion':'0.2.1','OriginalFilename':'SC4 Icon Studio.exe'}
+fixed=struct.pack('<13I',0xfeef04bd,0x10000,0,0x00020002,0,0x00020002,0x3f,0,0x40004,1,0,0,0)
+strings={'CompanyName':'SC4 Icon Studio','FileDescription':'SC4 Icon Studio','FileVersion':'0.2.2','ProductName':'SC4 Icon Studio','ProductVersion':'0.2.2','OriginalFilename':'SC4 Icon Studio.exe'}
 st=block('040904B0',children=[block(k,wide(v)) for k,v in strings.items()])
 version=block('VS_VERSION_INFO',fixed,0,[block('StringFileInfo',children=[st]),block('VarFileInfo',children=[block('Translation',p16(1033)+p16(1200),0)])])
 S=1024

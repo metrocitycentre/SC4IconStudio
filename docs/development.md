@@ -11,7 +11,7 @@ gcc -O2 tests/test-trace.c -o /tmp/sc4-trace-test
 /tmp/sc4-trace-test
 ```
 
-The executable is written to `app/SC4 Icon Studio.exe`. The build regenerates the template, icon sprites, embedded photos and Windows resources. Build scripts run from the repository root.
+The executable is written to `app/SC4 Icon Studio.exe`. The build extracts named layers from assets/Panda-Menu-Icon-Template.psd, reads assets/mainmenu_list-csv.csv, and regenerates icon sprites, embedded photos and Windows resources. Build scripts run from the repository root.
 
 ## Source map
 

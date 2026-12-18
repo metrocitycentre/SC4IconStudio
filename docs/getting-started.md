@@ -17,3 +17,5 @@ Install Ollama through Settings and make the model available with `ollama pull l
 ## Output
 
 Set the default folder in File → Settings. Open Output Folder opens that location.
+
+The five main menus and 23 submenus follow the supplied CSV. Each menu uses its matching named PSD colour layer. Import and Generate become available when the model is loaded.

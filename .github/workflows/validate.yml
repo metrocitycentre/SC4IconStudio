@@ -11,3 +11,4 @@ jobs:
       - run: python -m pip install Pillow
       - run: sh work/build.sh
       - run: gcc -O2 tests/test-trace.c -o /tmp/sc4-trace-test && /tmp/sc4-trace-test
+      - run: python tests/test-catalog.py

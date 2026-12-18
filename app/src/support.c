@@ -9,6 +9,7 @@ extern int GdipCreateBitmapFromHBITMAP(H,H,H*),GdipSaveImageToFile(H,const W*,co
 static H sfTitle,sfName,sfEmail,sfGithub,sfSim,sfDetails,sfLog,sfSystem,sfShot,sfReview;
 static H sfFields[24],sfReviewLabel;static int sfN,sfStep;
 static W sfReport[24000],sfScreenshot[1024],sfIssueTitle[160];
+#include "github-issues.c"
 static void sfadd(H c){if(sfN<24)sfFields[sfN++]=c;}
 static H sfchild(H d,const W*cls,const W*t,U style,int x,int y,int w,int h,int id){
  H c=child(d,cls,t,style,x,y,w,h,id);sfadd(c);return c;
@@ -45,7 +46,7 @@ static void sfbuild(void){
  sfappend(L"## Problem\r\n");sffield(L"Title: ",sfTitle);sffield(L"Details and steps: ",sfDetails);
  sfappend(L"\r\n## Reporter\r\n");sffield(L"Display name: ",sfName);sffield(L"GitHub: ",sfGithub);sffield(L"Simtropolis: ",sfSim);
  ST t;GetLocalTime(&t);char a[32];datestamp(a,&t);a[10]=' ';digits(a+11,t.hour,2);a[13]=':';digits(a+14,t.minute,2);a[16]=0;
- W wt[32];ascii(wt,a,32);sfappend(L"\r\n## Environment\r\nReported locally: ");sfappend(wt);sfappend(L"\r\nSC4 Icon Studio 0.2.1\r\n");
+ W wt[32];ascii(wt,a,32);sfappend(L"\r\n## Environment\r\nReported locally: ");sfappend(wt);sfappend(L"\r\nSC4 Icon Studio 0.2.2\r\n");
  if(sfchecked(sfSystem)){
   sfappend(L"Ollama: ");sfappend(ollamaVersion);sfappend(L"\r\nBuild target: Windows x64\r\n");
   typedef int (*VERSIONFN)(SFVERSION*);
@@ -101,25 +102,34 @@ static void sfreview(void){
  if(sfchecked(sfShot)&&!sfcapture())MessageBoxW(dialogwin,L"Screenshot capture failed. You can attach one manually on GitHub.",L"Screenshot",0x30);
  sfbuild();
  for(int i=0;i<sfN;i++)ShowWindow(sfFields[i],0);
- sfReview=child(dialogwin,L"EDIT",sfReport,0x00810044|0x00200000,20,48,550,365,512);
+ sfReview=child(dialogwin,L"EDIT",sfReport,0x00810044|0x00200000,20,48,550,294,512);
  SetWindowTextW(sfReview,sfReport);
- sfReviewLabel=child(dialogwin,L"STATIC",L"Review and edit the report. Copy it to a new GitHub issue.",0,20,20,550,24,0);
+ sfReviewLabel=child(dialogwin,L"STATIC",L"Review the report before submitting to GitHub.",0,20,20,550,24,0);
+ sfTokenLabel=child(dialogwin,L"STATIC",L"GitHub token (Issues write, kept in memory only)",0,20,348,550,20,0);
+ sfToken=child(dialogwin,L"EDIT",L"",0x00810080|0x20,20,370,550,26,514);
+ SendMessageW(sfToken,0xc5,511,0);
+ sfBrowser=child(dialogwin,L"BUTTON",L"Open in browser",0x10000,208,427,150,30,513);
  sfStep=1;SetWindowTextW(dialogwin,L"Review Problem Report");
  /* Original navigation remains in place. */
  extern H GetDlgItem(H,int);
- SetWindowTextW(GetDlgItem(dialogwin,510),L"Back");SetWindowTextW(GetDlgItem(dialogwin,511),L"Open GitHub");
+ SetWindowTextW(GetDlgItem(dialogwin,510),L"Back");SetWindowTextW(GetDlgItem(dialogwin,511),L"Submit");
 }
 static void sfback(void){
  ShowWindow(sfReview,0);ShowWindow(sfReviewLabel,0);
+ SetWindowTextW(sfToken,L"");ShowWindow(sfToken,0);ShowWindow(sfTokenLabel,0);ShowWindow(sfBrowser,0);
  for(int i=0;i<sfN;i++)ShowWindow(sfFields[i],5);
  extern H GetDlgItem(H,int);
  SetWindowTextW(GetDlgItem(dialogwin,510),L"Cancel");SetWindowTextW(GetDlgItem(dialogwin,511),L"Review");
  SetWindowTextW(dialogwin,L"Submit a Problem");sfStep=0;
 }
 static void sfcommand(int id){
+ if(sfSending)return;
  if(id==510){if(sfStep)sfback();else closedialog();return;}
  if(id!=511)return;
  if(!sfStep){sfreview();return;}
+ sfsubmit();
+}
+static void sfbrowser(void){
  static W edited[24000];GetWindowTextW(sfReview,edited,COUNT(edited));
  if(!sfclipboard(edited)){MessageBoxW(dialogwin,L"Could not copy the report. Select and copy the text manually.",L"Support",0x30);return;}
  H result=ShellExecuteW(dialogwin,L"open",L"https://github.com/metrocitycentre/SC4IconStudio/issues/new",0,0,1);

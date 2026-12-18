@@ -1,4 +1,4 @@
-SC4 Icon Studio v0.2.1
+SC4 Icon Studio v0.2.2
 Windows 11 x64
 
 Extract the ZIP to a writable folder and run SC4 Icon Studio.exe.

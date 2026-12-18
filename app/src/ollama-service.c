@@ -14,7 +14,7 @@ static int starting,installed,running,hasModel;
 static W ollamaVersion[64]=L"Ollama unavailable";
 static U lastHttp;
 static int httprequest(const W *verb,const W *path,const char *data,int timeout,char *out,int cap){
- H s=WinHttpOpen(L"SC4 Icon Studio/0.2.0",1,0,0,0),c=0,r=0;int ok=0;lastHttp=0;
+ H s=WinHttpOpen(L"SC4 Icon Studio/0.2.2",1,0,0,0),c=0,r=0;int ok=0;lastHttp=0;
  if(!s)return 0;
  WinHttpSetTimeouts(s,timeout,timeout,timeout,timeout);
  c=WinHttpConnect(s,L"127.0.0.1",11434,0);if(!c)goto done;
@@ -104,7 +104,7 @@ static void stopai(void){
 }
 static void aistartresult(IP result){
  starting=0;
- if(result>0){aiReady=1;modelUsed=1;status(L"Ready · llama3.2:3b loaded");logline("Ollama model loaded");}
+ if(result>0){aiReady=1;modelUsed=1;status(L"READY | llama3.2:3b loaded");logline("Ollama model loaded");}
  else{
   aiReady=0;
   const W*why=result==-2?L"Model missing. Run: ollama pull llama3.2:3b":result==-3?L"Model failed to load. See log and README.":result==0?L"Ollama not found. Install it in File > Settings.":L"Ollama failed to start. See README and log.";

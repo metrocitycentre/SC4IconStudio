@@ -9,3 +9,5 @@ work/*.ico
 work/resource-patches.txt
 work/libs/
 __pycache__/
+work/psd-layers/
+work/mockwin.so
