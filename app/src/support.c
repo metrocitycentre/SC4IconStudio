@@ -54,9 +54,15 @@ static int sfcapture(void){
  if(mem)DeleteDC(mem);if(dc)ReleaseDC(mainwin,dc);
  return ok&&sfshotload();
 }
+typedef struct {U size,major,minor,build,platform;W csd[128];} SFOSVERSION;
+extern H GetProcAddress(H,const char*);
 static void sfdiagnostics(void){
  sfDiagnostics[0]=0;cat(sfDiagnostics,L"SC4 Icon Studio 0.3.0\r\nWindows x64\r\nOllama: ",COUNT(sfDiagnostics));
  cat(sfDiagnostics,running?ollamaVersion:L"Not running",COUNT(sfDiagnostics));
+ typedef int (*OSVERSIONFN)(SFOSVERSION*);
+ OSVERSIONFN ver=(OSVERSIONFN)GetProcAddress(GetModuleHandleW(L"ntdll.dll"),"RtlGetVersion");
+ SFOSVERSION os={0};os.size=sizeof(os);
+ if(ver&&ver(&os)==0){W n[24]={0};cat(sfDiagnostics,L"\r\nWindows build: ",COUNT(sfDiagnostics));addnum(n,os.build,COUNT(n));cat(sfDiagnostics,n,COUNT(sfDiagnostics));}
  cat(sfDiagnostics,L"\r\nRecent status: ",COUNT(sfDiagnostics));cat(sfDiagnostics,statusText,COUNT(sfDiagnostics));
  if(sfchecked(sfLogCheck)){
   cat(sfDiagnostics,L"\r\n\r\nRecent log\r\n",COUNT(sfDiagnostics));
@@ -122,7 +128,8 @@ static void supportdialog(void){
  sflabel(1,L"Review attachments for personal information before continuing.",410,330,210);
  sflabel(2,L"3  /  Review & Submit",20,14,590);
  sflabel(2,L"Review your report and attachments before saving.",20,42,600);
- sfReview=sfedit(2,20,70,600,340,540,1);SendMessageW(sfReview,0xcf,1,0);
+ sfReview=sfedit(2,20,70,390,340,540,1);
+ sflabel(2,L"Attachment preview",426,70,192);SendMessageW(sfReview,0xcf,1,0);
  sfPrivacy=sfadd(2,L"BUTTON",L"I have reviewed the report and consent to sharing its contents.",0x10003,20,420,600,26,541);
  sflabel(2,L"This preview saves locally. The reporting service is not connected.",20,450,600);
  sfNavBack=child(d,L"BUTTON",L"Cancel",0x10000,320,520,100,30,510);
@@ -152,6 +159,8 @@ static void sfcommand(int id,int notify){
  if(id>=501&&id<=508||id==541)sfvalidate();
 }
 static void sfpaint(H dc){
- if(sfStep!=1||!sfShotImage)return;
- H g=0;if(!GdipCreateFromHDC(dc,&g)){GdipDrawImageRectI(g,sfShotImage,410*dpi/96,176*dpi/96,206*dpi/96,130*dpi/96);GdipDeleteGraphics(g);}
+ if((sfStep!=1&&sfStep!=2)||!sfShotImage)return;
+ if(sfStep==2&&!sfchecked(sfShotCheck))return;
+ int x=sfStep==1?410:426,y=sfStep==1?176:100,w=sfStep==1?206:190;
+ H g=0;if(!GdipCreateFromHDC(dc,&g)){GdipDrawImageRectI(g,sfShotImage,x*dpi/96,y*dpi/96,w*dpi/96,(w*9/16)*dpi/96);GdipDeleteGraphics(g);}
 }
