@@ -14,7 +14,7 @@ static int mirrorDrawing;
 int main(void){
  const char *prompts[]={"pool hall","pool billiards","billiards","pool table","swimming pool","water treatment","racetrack","horse racetrack","bank tower","skyscraper","Toronto City Hall"};
  const char *contexts[]={"Civic","Civic","Civic","Civic","Water","Water","Civic","Civic","Civic","Zoning","Civic"};
- int allowed[][3]={{0,1,2},{0,1,2},{0,1,2},{1,2,-1},{3,3,3},{-4,-4,-4},{4,-5,4},{5,5,5},{-3,-3,-3},{-2,-2,-2},{6,6,6}};
+ int allowed[][3]={{0,1,2},{0,1,2},{0,1,2},{1,1,1},{3,3,3},{-4,-4,-4},{4,-5,4},{5,5,5},{-3,-3,-3},{-2,-2,-2},{6,6,6}};
  int count=0;
  for(int p=0;p<11;p++)for(unsigned seed=0;seed<3;seed++){
   int id=resolveintent(prompts[p],contexts[p],seed);

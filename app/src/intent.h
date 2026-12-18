@@ -16,8 +16,8 @@ static const char *extraDrawing[]={
 typedef struct {const char *phrase;int a,b,c;} IntentRule;
 /* Negative indices refer to extraDrawing[-1-index]. */
 static const IntentRule intentRules[]={
- {"pool table",1,2,-1},{"billiard table",1,2,-1},{"billiards table",1,2,-1},
- {"pool cue",2,0,-1},{"billiard cue",2,0,-1},{"snooker cue",2,0,-1},
+ {"pool table",1,1,1},{"billiard table",1,1,1},{"billiards table",1,1,1},
+ {"pool cue",2,2,2},{"billiard cue",2,2,2},{"snooker cue",2,2,2},
  {"pool hall",0,1,2},{"pool billiards",0,1,2},{"billiards",0,1,2},{"billiard",0,1,2},
  {"snooker",0,1,2},{"eight ball",0,2,1},{"8 ball",0,2,1},
  {"swimming pool",3,3,3},{"swim pool",3,3,3},{"water treatment", -4,-4,-4},{"wastewater", -4,-4,-4},
