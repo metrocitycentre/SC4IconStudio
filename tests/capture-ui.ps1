@@ -56,6 +56,7 @@ function Command([IntPtr]$H,[int]$Id) {
 }
 try {
  $main=Wait-Window 'SC4 Icon Studio'
+ [void][UiNative]::SendMessage([UiNative]::GetDlgItem($main,112),0xf5,[IntPtr]::Zero,[IntPtr]::Zero)
  Shot $main '01-choose'
  Command $main 121
  Shot $main '02-import'

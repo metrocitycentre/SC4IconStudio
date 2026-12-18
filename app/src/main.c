@@ -287,7 +287,7 @@ static void themeregister(H,int,int,int,int);
 static void themelabelregister(H,U);
 static void themelayout(void);
 static void themedbutton(const DRAWITEM*,const W*,int);
-static H themeBrush,editBrush,bodyfont,symbolfont;
+static H themeBrush,editBrush,bodyfont,symbolfont,dialogfont,aboutfont;
 static int dpi;
 static H checkHandles[64];static int checkValues[64],checkN;
 static int checkslot(H h){for(int i=0;i<checkN;i++)if(checkHandles[i]==h)return i;return -1;}
@@ -304,12 +304,13 @@ static H child(H parent,const W*cls,const W*txt,U style,int x,int y,int w,int h,
  int checkbox=cls[0]=='B'&&cls[1]=='U'&&(style&15)==3;
  if(parent==mainwin){x=scaleX(x);y=scaleY(y);w=scaleX(w);h=scaleY(h);}
  else {x=x*dpi/96;y=y*dpi/96;w=w*dpi/96;h=h*dpi/96;}
+ if(cls[0]=='S'&&cls[1]=='T')style|=0x80;
  if(islabel)style=(style&~15u)|13;
  if(cls[0]=='C'&&cls[1]=='O'&&cls[2]=='M')style|=0x210;
  if(checkbox)style=(style&~15u)|11;
  if(cls[0]=='B'&&cls[1]=='U'&&((style&15)==0||(style&15)==1||(style&15)==11))style=(style&~15u)|11;
  H c=CreateWindowExW(0,cls,txt,0x50000000u|style,x,y,w,h,parent,(H)(IP)id,inst,0);
- if(c){if(checkbox&&checkN<64){checkHandles[checkN]=c;checkValues[checkN++]=0;}SendMessageW(c,0x30,(UP)bodyfont,1);if(parent==mainwin){themeregister(c,x0,y0,w0,h0);if(islabel)themelabelregister(c,originalStyle);}}
+ if(c){if(checkbox&&checkN<64){checkHandles[checkN]=c;checkValues[checkN++]=0;}SendMessageW(c,0x30,(UP)(parent==mainwin?bodyfont:dialogfont),1);if(parent==mainwin){themeregister(c,x0,y0,w0,h0);if(islabel)themelabelregister(c,originalStyle);}}
  return c;
 }
 static H control(const W*cls,const W*txt,U style,int x,int y,int w,int h,int id){
@@ -392,7 +393,7 @@ static void settingsdialog(void){
 static void aboutdialog(void){
  H d=newdialog(2,L"About SC4 Icon Studio",370,286);if(!d)return;
  H ic=child(d,L"STATIC",L"",3,22,20,48,48,0);SendMessageW(ic,0x170,(UP)appicon,0);
- H title=child(d,L"STATIC",L"SC4 Icon Studio",0,82,16,224,38,0);SendMessageW(title,0x30,(UP)tabfont,1);
+ H title=child(d,L"STATIC",L"SC4 Icon Studio",0,82,13,280,42,0);SendMessageW(title,0x30,(UP)aboutfont,1);
  child(d,L"STATIC",L"Version 0.3.0  |  18 Dec 2026",0,84,56,220,22,0);
  child(d,L"STATIC",L"Create Maxis-inspired four-state menu icons",0,22,88,282,20,0);
  child(d,L"STATIC",L"Based on Panda's Circle Template",0,22,110,282,20,0);
@@ -559,14 +560,16 @@ static void switchpage(int page){
 }
 static int fontPercent=100;
 static void makefonts(void){
+ aboutfont=CreateFontW(-24*dpi/96,0,0,0,700,0,0,0,1,0,0,5,0,L"Segoe UI");
+ dialogfont=CreateFontW(-15*dpi/96,0,0,0,400,0,0,0,1,0,0,5,0,L"Segoe UI");
  symbolfont=CreateFontW(-19*dpi*fontPercent/9600,0,0,0,400,0,0,0,1,0,0,5,0,L"Segoe UI Symbol");
  bodyfont=CreateFontW(-15*dpi*fontPercent/9600,0,0,0,400,0,0,0,1,0,0,5,0,L"Segoe UI");
  tabfont=CreateFontW(-15*dpi*fontPercent/9600,0,0,0,700,0,0,0,1,0,0,5,0,L"Segoe UI");
  linkfont=CreateFontW(-12*dpi*fontPercent/9600,0,0,0,400,0,1,0,1,0,0,5,0,L"Segoe UI");
- titlefont=CreateFontW(-36*dpi*fontPercent/9600,0,0,0,700,0,0,0,1,0,0,5,0,L"Segoe UI");
+ titlefont=CreateFontW(-40*dpi*fontPercent/9600,0,0,0,700,0,0,0,1,0,0,5,0,L"Segoe UI");
 }
 static void refont(void){
- H old[]={symbolfont,bodyfont,tabfont,linkfont,titlefont};makefonts();
+ H old[]={symbolfont,bodyfont,tabfont,linkfont,titlefont},oldDialog=dialogfont,oldAbout=aboutfont;makefonts();if(oldDialog)DeleteObject(oldDialog);if(oldAbout)DeleteObject(oldAbout);
  H fresh[]={symbolfont,bodyfont,tabfont,linkfont,titlefont};
  for(int i=0;i<themedN;i++){
   H c=themed[i].hwnd,f=(H)SendMessageW(c,0x31,0,0);
@@ -801,5 +804,5 @@ void entry(void){
  H win=CreateWindowExW(0,wc.name,L"SC4 Icon Studio",style,(GetSystemMetrics(0)-w)/2,(GetSystemMetrics(1)-h)/2,w,h,0,menu,inst,0);
  if(!win)ExitProcess(2);ShowWindow(win,1);UpdateWindow(win);
  MSG msg;while(GetMessageW(&msg,0,0,0)>0){H target=eggwin?eggwin:dialogwin?dialogwin:win;if(!IsDialogMessageW(target,&msg)){TranslateMessage(&msg);DispatchMessageW(&msg);}}
- if(symbolfont)DeleteObject(symbolfont);if(bodyfont)DeleteObject(bodyfont);if(themeBrush)DeleteObject(themeBrush);if(editBrush)DeleteObject(editBrush);if(linkfont)DeleteObject(linkfont);if(tabfont)DeleteObject(tabfont);if(titlefont)DeleteObject(titlefont);if(gpToken)GdiplusShutdown(gpToken);CoUninitialize();ExitProcess(0);
+ if(aboutfont)DeleteObject(aboutfont);if(dialogfont)DeleteObject(dialogfont);if(symbolfont)DeleteObject(symbolfont);if(bodyfont)DeleteObject(bodyfont);if(themeBrush)DeleteObject(themeBrush);if(editBrush)DeleteObject(editBrush);if(linkfont)DeleteObject(linkfont);if(tabfont)DeleteObject(tabfont);if(titlefont)DeleteObject(titlefont);if(gpToken)GdiplusShutdown(gpToken);CoUninitialize();ExitProcess(0);
 }

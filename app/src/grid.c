@@ -56,5 +56,5 @@ static void drawgrid(const DRAWITEM*d){
  BMI bi={0};bi.size=40;bi.width=44;bi.height=-44;bi.planes=1;bi.bits=32;
  StretchDIBits(dc,r.l+5,r.t+5,42,42,0,0,44,44,thumb,&bi,0,0x00cc0020);
  W name[80];ascii(name,conceptNames[id],80);RECT text={r.l+51,r.t+2,r.r-4,r.b-2};
- SetBkMode(dc,1);SetTextColor(dc,TC_TEXT);DrawTextW(dc,name,-1,&text,0x8824);
+ H old=SelectObject(dc,bodyfont);SetBkMode(dc,1);SetTextColor(dc,TC_TEXT);DrawTextW(dc,name,-1,&text,0x8824);SelectObject(dc,old);
 }

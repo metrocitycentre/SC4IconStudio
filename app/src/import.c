@@ -60,7 +60,7 @@ static void drawcircle(H dc,int x,int y,const unsigned char*src,int show){
  for(int yy=0;yy<88;yy++)for(int xx=0;xx<88;xx++){
   int p=(yy*88+xx)*4,dx=xx-44,dy=yy-44,bg=((xx/8+yy/8)&1)?66:48;
   int a=show?src[p+3]:0;
-  if(dx*dx+dy*dy>43*43)a=0,bg=255;
+  if(dx*dx+dy*dy>43*43){display[p]=64;display[p+1]=32;display[p+2]=10;display[p+3]=255;continue;}
   for(int k=0;k<3;k++)display[p+k]=(unsigned char)((src[p+k]*a+bg*(255-a)+127)/255);
   display[p+3]=255;
  }

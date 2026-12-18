@@ -56,7 +56,8 @@ static void themedbutton(const DRAWITEM*d,const W*label,int selected){
   SetBkMode(dc,1);SetTextColor(dc,TC_CYAN);DrawTextW(dc,glyph,-1,&g,0x25);SelectObject(dc,prev);
  }
  RECT t={r.l+(sidebar?38:5),r.t,r.r-5,r.b};
- H old=SelectObject(dc,selected?tabfont:GetStockObject(17));
+ H f=(H)SendMessageW(d->window,0x31,0,0);
+ H old=SelectObject(dc,selected?tabfont:f?f:bodyfont);
  SetBkMode(dc,1);SetTextColor(dc,disabled?0x00998776:TC_TEXT);
  DrawTextW(dc,label,-1,&t,sidebar?0x8824:0x8825);
  if(d->state&0x10){extern int DrawFocusRect(H,const RECT*);RECT f={r.l+4,r.t+3,r.r-4,r.b-3};DrawFocusRect(dc,&f);}
