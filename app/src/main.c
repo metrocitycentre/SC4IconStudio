@@ -284,6 +284,7 @@ static W statusText[256],actionHistory[12][256];
 static int actionCount;
 static int scaleX(int),scaleY(int);
 static void themeregister(H,int,int,int,int);
+static void themelabelregister(H,U);
 static void themelayout(void);
 static void themedbutton(const DRAWITEM*,const W*,int);
 static H themeBrush,editBrush,bodyfont,symbolfont;
@@ -299,14 +300,16 @@ static IP themeSend(H h,U m,UP w,IP l){
 #define SendMessageW themeSend
 static void checkclick(H h){int i=checkslot(h);if(i>=0){checkValues[i]=!checkValues[i];InvalidateRect(h,0,1);}}
 static H child(H parent,const W*cls,const W*txt,U style,int x,int y,int w,int h,int id){
- int x0=x,y0=y,w0=w,h0=h;int checkbox=cls[0]=='B'&&cls[1]=='U'&&(style&15)==3;
+ int x0=x,y0=y,w0=w,h0=h;U originalStyle=style;int islabel=parent==mainwin&&cls[0]=='S'&&cls[1]=='T'&&(style&15)!=3;
+ int checkbox=cls[0]=='B'&&cls[1]=='U'&&(style&15)==3;
  if(parent==mainwin){x=scaleX(x);y=scaleY(y);w=scaleX(w);h=scaleY(h);}
  else {x=x*dpi/96;y=y*dpi/96;w=w*dpi/96;h=h*dpi/96;}
+ if(islabel)style=(style&~15u)|13;
  if(cls[0]=='C'&&cls[1]=='O'&&cls[2]=='M')style|=0x210;
  if(checkbox)style=(style&~15u)|11;
  if(cls[0]=='B'&&cls[1]=='U'&&((style&15)==0||(style&15)==1||(style&15)==11))style=(style&~15u)|11;
  H c=CreateWindowExW(0,cls,txt,0x50000000u|style,x,y,w,h,parent,(H)(IP)id,inst,0);
- if(c){if(checkbox&&checkN<64){checkHandles[checkN]=c;checkValues[checkN++]=0;}SendMessageW(c,0x30,(UP)bodyfont,1);if(parent==mainwin)themeregister(c,x0,y0,w0,h0);}
+ if(c){if(checkbox&&checkN<64){checkHandles[checkN]=c;checkValues[checkN++]=0;}SendMessageW(c,0x30,(UP)bodyfont,1);if(parent==mainwin){themeregister(c,x0,y0,w0,h0);if(islabel)themelabelregister(c,originalStyle);}}
  return c;
 }
 static H control(const W*cls,const W*txt,U style,int x,int y,int w,int h,int id){
@@ -330,12 +333,18 @@ static void setright(void){
  cat(t,L" | v0.3.0, 18 Dec 2026",160);
  SetWindowTextW(previewbtn,t);InvalidateRect(previewbtn,0,1);
 }
+extern int DwmSetWindowAttribute(H,U,const void*,U);
+static void darkframe(H h){
+ int on=1;U caption=0x002b1506,txt=0x00fff8f4,edge=0x008e6132;
+ DwmSetWindowAttribute(h,20,&on,sizeof(on));DwmSetWindowAttribute(h,35,&caption,sizeof(caption));
+ DwmSetWindowAttribute(h,36,&txt,sizeof(txt));DwmSetWindowAttribute(h,34,&edge,sizeof(edge));
+}
 static H newdialog(int kind,const W*title,int cw,int ch){
  dialogKind=kind;U style=0x00c80000u;
  RECT r={0,0,cw*dpi/96,ch*dpi/96};AdjustWindowRectEx(&r,style,0,0);
  int w=r.r-r.l,h=r.b-r.t;
  H d=CreateWindowExW(0,L"SC4IconStudioDialog",title,style,(GetSystemMetrics(0)-w)/2,(GetSystemMetrics(1)-h)/2,w,h,mainwin,0,inst,0);
- if(!d){dialogKind=0;return 0;}dialogwin=d;EnableWindow(mainwin,0);ShowWindow(d,1);UpdateWindow(d);return d;
+ if(!d){dialogKind=0;return 0;}dialogwin=d;darkframe(d);EnableWindow(mainwin,0);ShowWindow(d,1);UpdateWindow(d);return d;
 }
 extern int IsChild(H,H);
 static void closedialog(void){
@@ -548,28 +557,37 @@ static void switchpage(int page){
  InvalidateRect(mainwin,0,1);generate();EnableWindow(savebtn,!activeTab||(activeTab==1?sampled:(genReady&&!dirty)));
  status(page==2?L"Generate an icon.":page==1?L"Import an icon.":L"Predefined icons ready.");
 }
+static int fontPercent=100;
 static void makefonts(void){
- symbolfont=CreateFontW(-19*dpi/96,0,0,0,400,0,0,0,1,0,0,5,0,L"Segoe UI Symbol");
- bodyfont=CreateFontW(-15*dpi/96,0,0,0,400,0,0,0,1,0,0,5,0,L"Segoe UI");
- tabfont=CreateFontW(-15*dpi/96,0,0,0,700,0,0,0,1,0,0,5,0,L"Segoe UI");
- linkfont=CreateFontW(-12*dpi/96,0,0,0,400,0,1,0,1,0,0,5,0,L"Segoe UI");
- titlefont=CreateFontW(-36*dpi/96,0,0,0,700,0,0,0,1,0,0,5,0,L"Segoe UI");
+ symbolfont=CreateFontW(-19*dpi*fontPercent/9600,0,0,0,400,0,0,0,1,0,0,5,0,L"Segoe UI Symbol");
+ bodyfont=CreateFontW(-15*dpi*fontPercent/9600,0,0,0,400,0,0,0,1,0,0,5,0,L"Segoe UI");
+ tabfont=CreateFontW(-15*dpi*fontPercent/9600,0,0,0,700,0,0,0,1,0,0,5,0,L"Segoe UI");
+ linkfont=CreateFontW(-12*dpi*fontPercent/9600,0,0,0,400,0,1,0,1,0,0,5,0,L"Segoe UI");
+ titlefont=CreateFontW(-36*dpi*fontPercent/9600,0,0,0,700,0,0,0,1,0,0,5,0,L"Segoe UI");
 }
-static void changedpi(int next,const RECT *suggested){
- if(next<96||next==dpi)return;
- H old[]={symbolfont,bodyfont,tabfont,linkfont,titlefont};dpi=next;makefonts();
+static void refont(void){
+ H old[]={symbolfont,bodyfont,tabfont,linkfont,titlefont};makefonts();
  H fresh[]={symbolfont,bodyfont,tabfont,linkfont,titlefont};
  for(int i=0;i<themedN;i++){
   H c=themed[i].hwnd,f=(H)SendMessageW(c,0x31,0,0);
   for(int j=0;j<5;j++)if(f==old[j]){SendMessageW(c,0x30,(UP)fresh[j],1);break;}
  }
  for(int i=0;i<5;i++)if(old[i])DeleteObject(old[i]);
+}
+static void fitfonts(void){
+ RECT r;if(!mainwin||!GetClientRect(mainwin,&r)||r.r<1||r.b<1)return;
+ int x=r.r*9600/(1200*dpi),y=r.b*9600/(820*dpi);
+ int pct=x<y?x:y;if(pct>100)pct=100;if(pct<78)pct=78;
+ if(pct!=fontPercent){fontPercent=pct;refont();}
+}
+static void changedpi(int next,const RECT *suggested){
+ if(next<96||next==dpi)return;dpi=next;refont();
  if(suggested)SetWindowPos(mainwin,0,suggested->l,suggested->t,suggested->r-suggested->l,suggested->b-suggested->t,0x14);
- themelayout();
+ themelayout();fitfonts();
 }
 static IP wndproc(H h,U msg,UP wp,IP lp){
  if(msg==1){
-  mainwin=h;initializing=1;
+  mainwin=h;darkframe(h);initializing=1;
   H title=control(L"STATIC",L"SC4 Icon Studio",0,104,30,320,56,0);SendMessageW(title,0x30,(UP)titlefont,1);
   control(L"STATIC",L"Create Maxis-inspired four-state menu icons",2,870,35,305,22,0);
   control(L"STATIC",L"Based on Panda's Circle Template",2,870,58,305,22,0);
@@ -697,14 +715,14 @@ static IP wndproc(H h,U msg,UP wp,IP lp){
   if(id==106){if(dirs(folder)){ShellExecuteW(h,L"open",folder,0,0,1);status(L"Opened output folder.");}else MessageBoxW(h,L"Cannot access the output folder.",L"Folder",0x10);}
   return 0;
  }
- if(msg==0x2b&&lp){DRAWITEM*d=(DRAWITEM*)lp;if(d->type==3){drawcombo(d);return 1;}if(checkslot(d->window)>=0){drawcheckbox(d);return 1;}if(d->id>=120&&d->id<=122){drawtab(d);return 1;}
+ if(msg==0x2b&&lp){DRAWITEM*d=(DRAWITEM*)lp;if(d->type==5){drawlabel(d);return 1;}if(d->type==3){drawcombo(d);return 1;}if(checkslot(d->window)>=0){drawcheckbox(d);return 1;}if(d->id>=120&&d->id<=122){drawtab(d);return 1;}
   if(d->id>=400&&d->id<415){drawgrid(d);return 1;}
   W label[160];GetWindowTextW(d->window,label,160);themedbutton(d,label,0);return 1;}
  if(msg==0x138||msg==0x135){SetBkMode((H)wp,1);SetTextColor((H)wp,TC_TEXT);return (IP)GetStockObject(5);}
  if(msg==0x133){SetTextColor((H)wp,TC_TEXT);SetBkColor((H)wp,0x0040200a);return (IP)editBrush;}
  if(msg==0x2c&&lp){((U*)lp)[4]=22*dpi/96;return 1;}
  if(msg==0x2e0){changedpi(wp&65535,(RECT*)lp);return 0;}
- if(msg==5){themelayout();return 0;}
+ if(msg==5){themelayout();fitfonts();return 0;}
  if(msg==0x2e){ /* WM_GETMINMAXINFO */
   typedef struct {int a[6],minx,miny,trackx,tracky;} MMI;
   MMI*m=(MMI*)lp;m->trackx=1000*dpi/96;m->tracky=700*dpi/96;return 0;

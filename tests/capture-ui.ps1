@@ -15,7 +15,7 @@ public static class UiNative {
  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
- [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern bool SetWindowText(IntPtr h, string s);
+ [DllImport("user32.dll", EntryPoint="SendMessageW", CharSet=CharSet.Unicode)] public static extern IntPtr SendText(IntPtr h, uint m, IntPtr w, string s);
  [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int id);
  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
  [StructLayout(LayoutKind.Sequential)] public struct RECT {public int l,t,r,b;}
@@ -68,7 +68,7 @@ try {
  Command $main 206
  $d=Wait-Window 'Report a Problem';Shot $d '06-issue-details'
  foreach ($pair in @(@(501,'Test icon issue'),@(502,'Preview does not match the selection.'),@(506,'test@example.com'))) {
-  [void][UiNative]::SetWindowText([UiNative]::GetDlgItem($d,$pair[0]),$pair[1])
+  [void][UiNative]::SendText([UiNative]::GetDlgItem($d,$pair[0]),0x0c,[IntPtr]::Zero,$pair[1])
  }
  Command $d 511;Shot $d '07-system-logs'
  Command $d 511;Shot $d '08-review'

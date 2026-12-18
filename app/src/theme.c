@@ -62,6 +62,24 @@ static void themedbutton(const DRAWITEM*d,const W*label,int selected){
  if(d->state&0x10){extern int DrawFocusRect(H,const RECT*);RECT f={r.l+4,r.t+3,r.r-4,r.b-3};DrawFocusRect(dc,&f);}
  SelectObject(dc,old);
 }
+static H labelHandles[160];static U labelStyles[160];static int labelN;
+static void themelabelregister(H c,U style){
+ if(labelN<160){labelHandles[labelN]=c;labelStyles[labelN++]=style;}
+}
+static void drawlabel(const DRAWITEM*d){
+ int k=0;while(k<labelN&&labelHandles[k]!=d->window)k++;
+ U style=k<labelN?labelStyles[k]:0;ThemeControl c={0};
+ for(int i=0;i<themedN;i++)if(themed[i].hwnd==d->window){c=themed[i];break;}
+ H dc=d->dc;RECT r=d->rect;
+ BMI bi={0};bi.size=40;bi.width=1200;bi.height=-820;bi.planes=1;bi.bits=32;
+ StretchDIBits(dc,-scaleX(c.x),-scaleY(c.y),clientW,clientH,0,0,1200,820,_binary_work_metropolitan_bin_start,&bi,0,0x00cc0020);
+ W text[1200];GetWindowTextW(d->window,text,1200);
+ H f=(H)SendMessageW(d->window,0x31,0,0),old=SelectObject(dc,f?f:bodyfont);
+ SetBkMode(dc,1);SetTextColor(dc,TC_TEXT);
+ U align=(style&15)==1?1:(style&15)==2?2:0;
+ int multi=0;for(int i=0;text[i];i++)if(text[i]=='\n')multi=1;
+ DrawTextW(dc,text,-1,&r,align|0x800|(multi?0x10:0x24));SelectObject(dc,old);
+}
 static void drawcheckbox(const DRAWITEM*d){
  RECT r=d->rect;H dc=d->dc;int i=checkslot(d->window);
  int size=(r.b-r.t)-6;if(size>22*dpi/96)size=22*dpi/96;
