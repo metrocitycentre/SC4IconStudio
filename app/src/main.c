@@ -285,6 +285,7 @@ static int actionCount;
 static int scaleX(int),scaleY(int);
 static void themeregister(H,int,int,int,int);
 static void themelabelregister(H,U);
+static void themecombo(H);
 static void themelayout(void);
 static void themedbutton(const DRAWITEM*,const W*,int);
 static H themeBrush,editBrush,bodyfont,symbolfont,dialogfont,aboutfont;
@@ -310,7 +311,7 @@ static H child(H parent,const W*cls,const W*txt,U style,int x,int y,int w,int h,
  if(checkbox)style=(style&~15u)|11;
  if(cls[0]=='B'&&cls[1]=='U'&&((style&15)==0||(style&15)==1||(style&15)==11))style=(style&~15u)|11;
  H c=CreateWindowExW(0,cls,txt,0x50000000u|style,x,y,w,h,parent,(H)(IP)id,inst,0);
- if(c){if(checkbox&&checkN<64){checkHandles[checkN]=c;checkValues[checkN++]=0;}SendMessageW(c,0x30,(UP)(parent==mainwin?bodyfont:dialogfont),1);if(parent==mainwin){themeregister(c,x0,y0,w0,h0);if(islabel)themelabelregister(c,originalStyle);}}
+ if(c){if(cls[0]=='C'&&cls[1]=='O'&&cls[2]=='M')themecombo(c);if(checkbox&&checkN<64){checkHandles[checkN]=c;checkValues[checkN++]=0;}SendMessageW(c,0x30,(UP)(parent==mainwin?bodyfont:dialogfont),1);if(parent==mainwin){themeregister(c,x0,y0,w0,h0);if(islabel)themelabelregister(c,originalStyle);}}
  return c;
 }
 static H control(const W*cls,const W*txt,U style,int x,int y,int w,int h,int id){
@@ -787,6 +788,7 @@ void entry(void){
  SetProcessDpiAwarenessContext((H)(IP)-4);dpi=GetDpiForSystem();if(dpi<96)dpi=96;
  clientW=1200*dpi/96;clientH=820*dpi/96;
  themeBrush=CreateSolidBrush(0x002b1506);editBrush=CreateSolidBrush(0x0040200a);
+ ICC icc={sizeof(ICC),0xff};InitCommonControlsEx(&icc);
  GPSTART gp={1,0,0,0};GdiplusStartup(&gpToken,&gp,0);
  CoInitializeEx(0,2);inst=GetModuleHandleW(0);settings();if(logEnabled){prunelog();logline("SC4 Icon Studio v0.3.0 starting");}
  appicon=LoadImageW(inst,(const W*)(UP)1,1,48,48,0);

@@ -81,6 +81,32 @@ static void drawlabel(const DRAWITEM*d){
  int multi=0;for(int i=0;text[i];i++)if(text[i]=='\n')multi=1;
  DrawTextW(dc,text,-1,&r,align|0x800|(multi?0x10:0x24));SelectObject(dc,old);
 }
+/* The native combo retains keyboard and dropdown behavior. Paint its closed
+   arrow and border after the native control has drawn its contents. */
+extern H GetDC(H);
+extern int ReleaseDC(H,H);
+typedef IP (*SUBPROC)(H,U,UP,IP,UP,UP);
+extern int SetWindowSubclass(H,SUBPROC,UP,UP);
+extern IP DefSubclassProc(H,U,UP,IP);
+extern int RemoveWindowSubclass(H,SUBPROC,UP);
+static IP comboproc(H h,U msg,UP wp,IP lp,UP id,UP data){
+ IP result=DefSubclassProc(h,msg,wp,lp);
+ if(msg==0x82){RemoveWindowSubclass(h,comboproc,id);return result;}
+ if(msg==0x0f||msg==7||msg==8||msg==0x0a){
+  RECT r;if(!GetClientRect(h,&r))return result;
+  H dc=GetDC(h);if(!dc)return result;
+  int w=22*dpi/96;RECT a={r.r-w,1,r.r-1,r.b-1};
+  fillcolor(dc,a,0x0060381b);
+  H f=SelectObject(dc,symbolfont);SetBkMode(dc,1);SetTextColor(dc,TC_CYAN);
+  DrawTextW(dc,L"▾",-1,&a,0x25);SelectObject(dc,f);
+  U edge=TC_EDGE;
+  fillcolor(dc,(RECT){0,0,r.r,1},edge);fillcolor(dc,(RECT){0,r.b-1,r.r,r.b},edge);
+  fillcolor(dc,(RECT){0,0,1,r.b},edge);fillcolor(dc,(RECT){r.r-1,0,r.r,r.b},edge);
+  ReleaseDC(h,dc);
+ }
+ return result;
+}
+static void themecombo(H h){SetWindowSubclass(h,comboproc,1,0);}
 static void drawcheckbox(const DRAWITEM*d){
  RECT r=d->rect;H dc=d->dc;int i=checkslot(d->window);
  int size=(r.b-r.t)-6;if(size>22*dpi/96)size=22*dpi/96;
