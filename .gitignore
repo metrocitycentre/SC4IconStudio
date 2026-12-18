@@ -1,0 +1,11 @@
+app/SC4 Icon Studio.exe
+app/src/template.h
+app/src/sprites.h
+app/src/logo.h
+work/*.o
+work/*.obj
+work/*.bin
+work/*.ico
+work/resource-patches.txt
+work/libs/
+__pycache__/
