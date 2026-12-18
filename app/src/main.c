@@ -46,6 +46,7 @@ void *memset(void*d,int v,UP n){unsigned char*p=d;while(n--)*p++=(unsigned char)
 void *memcpy(void*d,const void*s,UP n){unsigned char*a=d;const unsigned char*b=s;while(n--)*a++=*b++;return d;}
 #include "catalog.h"
 #define COUNT(a) ((int)(sizeof(a)/sizeof((a)[0])))
+static H filePopup,helpPopup,fileButton,helpButton;
 static H mainwin,maincombo,subcombo,iconcombo,folderedit,genmain,tabwin;
 static int uiCapture;
 static int activeTab,genReady,pendingGenerate,launchingAutomatically,generatedFallback;
@@ -396,7 +397,7 @@ static void aboutdialog(void){
  H ic=child(d,L"STATIC",L"",3,22,20,48,48,0);SendMessageW(ic,0x170,(UP)appicon,0);
  H title=child(d,L"STATIC",L"SC4 Icon Studio",0,82,13,280,42,0);SendMessageW(title,0x30,(UP)aboutfont,1);
  child(d,L"STATIC",L"Version 0.3.0  |  18 Dec 2026",0,84,56,220,22,0);
- child(d,L"STATIC",L"Create Maxis-inspired four-state menu icons",0,22,88,282,20,0);
+ child(d,L"STATIC",L"Create Maxis-inspired four-state menu icons",0,22,88,330,20,0);
  child(d,L"STATIC",L"Based on Panda's Circle Template",0,22,110,282,20,0);
  licenseLink=child(d,L"STATIC",L"License",0x100,22,138,64,22,311);
  supportLink=child(d,L"STATIC",L"Support",0x100,94,138,70,22,312);
@@ -589,9 +590,24 @@ static void changedpi(int next,const RECT *suggested){
  if(suggested)SetWindowPos(mainwin,0,suggested->l,suggested->t,suggested->r-suggested->l,suggested->b-suggested->t,0x14);
  themelayout();fitfonts();
 }
+extern int TrackPopupMenu(H,U,int,int,int,H,const RECT*),GetWindowRect(H,RECT*);
+extern int SetForegroundWindow(H);
+static void popupmenu(int help){
+ RECT r;if(!GetWindowRect(help?helpButton:fileButton,&r))return;
+ SetForegroundWindow(mainwin);
+ int id=TrackPopupMenu(help?helpPopup:filePopup,0x100|0x80,r.l,r.b,0,mainwin,0);
+ if(id)SendMessageW(mainwin,0x111,id,0);
+}
+static void drawmenu(const DRAWITEM*d){
+ RECT r=d->rect;fillcolor(d->dc,r,(d->state&1)?0x00682d08:TC_PANEL);
+ H old=SelectObject(d->dc,bodyfont);SetBkMode(d->dc,1);SetTextColor(d->dc,(d->state&4)?TC_EDGE:TC_TEXT);
+ r.l+=12;DrawTextW(d->dc,(const W*)d->data,-1,&r,0x8824);SelectObject(d->dc,old);
+}
 static IP wndproc(H h,U msg,UP wp,IP lp){
  if(msg==1){
   mainwin=h;darkframe(h);initializing=1;
+  fileButton=control(L"BUTTON",L"File",0x10000,14,2,64,24,210);
+  helpButton=control(L"BUTTON",L"Help",0x10000,80,2,64,24,211);
   H title=control(L"STATIC",L"SC4 Icon Studio",0,104,30,320,56,0);SendMessageW(title,0x30,(UP)titlefont,1);
   control(L"STATIC",L"Create Maxis-inspired four-state menu icons",2,870,35,305,22,0);
   control(L"STATIC",L"Based on Panda's Circle Template",2,870,58,305,22,0);
@@ -671,6 +687,7 @@ static IP wndproc(H h,U msg,UP wp,IP lp){
   if(id>=120&&id<=122){
    switchpage(id-120);return 0;
   }
+  if(id==210||id==211){popupmenu(id==211);return 0;}
   if(id==201){settingsdialog();return 0;}
   if(id==202){SendMessageW(h,0x10,0,0);return 0;}
   if(id==203){aboutdialog();return 0;}
@@ -719,7 +736,7 @@ static IP wndproc(H h,U msg,UP wp,IP lp){
   if(id==106){if(dirs(folder)){ShellExecuteW(h,L"open",folder,0,0,1);status(L"Opened output folder.");}else MessageBoxW(h,L"Cannot access the output folder.",L"Folder",0x10);}
   return 0;
  }
- if(msg==0x2b&&lp){DRAWITEM*d=(DRAWITEM*)lp;if(d->type==5){drawlabel(d);return 1;}if(d->type==3){drawcombo(d);return 1;}if(checkslot(d->window)>=0){drawcheckbox(d);return 1;}if(d->id>=120&&d->id<=122){drawtab(d);return 1;}
+ if(msg==0x2b&&lp){DRAWITEM*d=(DRAWITEM*)lp;if(d->type==1){drawmenu(d);return 1;}if(d->type==5){drawlabel(d);return 1;}if(d->type==3){drawcombo(d);return 1;}if(checkslot(d->window)>=0){drawcheckbox(d);return 1;}if(d->id>=120&&d->id<=122){drawtab(d);return 1;}
   if(d->id>=400&&d->id<415){drawgrid(d);return 1;}
   W label[160];GetWindowTextW(d->window,label,160);themedbutton(d,label,0);return 1;}
  if(msg==0x138||msg==0x135){SetBkMode((H)wp,1);SetTextColor((H)wp,TC_TEXT);return (IP)GetStockObject(5);}
@@ -796,15 +813,14 @@ void entry(void){
  WC wc={0};wc.style=3;wc.proc=dialogproc;wc.inst=inst;wc.icon=LoadIconW(inst,(const W*)(UP)1);wc.cursor=LoadCursorW(0,(const W*)(UP)32512);wc.brush=themeBrush;wc.name=L"SC4IconStudioDialog";
  if(!RegisterClassW(&wc))ExitProcess(1);
  wc.proc=wndproc;wc.name=L"SC4IconStudioWindow";if(!RegisterClassW(&wc))ExitProcess(1);
- H menu=CreateMenu(),file=CreatePopupMenu(),help=CreatePopupMenu();
- AppendMenuW(file,0,201,L"Settings");AppendMenuW(file,0x800,0,0);AppendMenuW(file,0,202,L"Exit");
- AppendMenuW(help,0,205,L"Support");AppendMenuW(help,0,206,L"Submit a Problem");AppendMenuW(help,0x800,0,0);AppendMenuW(help,0,203,L"About");AppendMenuW(help,1,204,L"Check for Update");
- AppendMenuW(menu,0x10,(UP)file,L"File");AppendMenuW(menu,0x10,(UP)help,L"Help");
- U style=0x00cf0000u|0x02000000u;RECT r={0,0,clientW,clientH};AdjustWindowRectEx(&r,style,1,0);
+ filePopup=CreatePopupMenu();helpPopup=CreatePopupMenu();
+ AppendMenuW(filePopup,0x100,201,L"Settings");AppendMenuW(filePopup,0x800,0,0);AppendMenuW(filePopup,0x100,202,L"Exit");
+ AppendMenuW(helpPopup,0x100,205,L"Support");AppendMenuW(helpPopup,0x100,206,L"Report a Problem");AppendMenuW(helpPopup,0x800,0,0);AppendMenuW(helpPopup,0x100,203,L"About");AppendMenuW(helpPopup,0x101,204,L"Check for Update");
+ U style=0x00cf0000u|0x02000000u;RECT r={0,0,clientW,clientH};AdjustWindowRectEx(&r,style,0,0);
  int w=r.r-r.l,h=r.b-r.t;
  if(w>GetSystemMetrics(0)*96/100)w=GetSystemMetrics(0)*96/100;if(h>GetSystemMetrics(1)*92/100)h=GetSystemMetrics(1)*92/100;
- H win=CreateWindowExW(0,wc.name,L"SC4 Icon Studio",style,(GetSystemMetrics(0)-w)/2,(GetSystemMetrics(1)-h)/2,w,h,0,menu,inst,0);
+ H win=CreateWindowExW(0,wc.name,L"SC4 Icon Studio",style,(GetSystemMetrics(0)-w)/2,(GetSystemMetrics(1)-h)/2,w,h,0,0,inst,0);
  if(!win)ExitProcess(2);ShowWindow(win,1);UpdateWindow(win);
  MSG msg;while(GetMessageW(&msg,0,0,0)>0){H target=eggwin?eggwin:dialogwin?dialogwin:win;if(!IsDialogMessageW(target,&msg)){TranslateMessage(&msg);DispatchMessageW(&msg);}}
- if(aboutfont)DeleteObject(aboutfont);if(dialogfont)DeleteObject(dialogfont);if(symbolfont)DeleteObject(symbolfont);if(bodyfont)DeleteObject(bodyfont);if(themeBrush)DeleteObject(themeBrush);if(editBrush)DeleteObject(editBrush);if(linkfont)DeleteObject(linkfont);if(tabfont)DeleteObject(tabfont);if(titlefont)DeleteObject(titlefont);if(gpToken)GdiplusShutdown(gpToken);CoUninitialize();ExitProcess(0);
+ if(filePopup)DestroyMenu(filePopup);if(helpPopup)DestroyMenu(helpPopup);if(aboutfont)DeleteObject(aboutfont);if(dialogfont)DeleteObject(dialogfont);if(symbolfont)DeleteObject(symbolfont);if(bodyfont)DeleteObject(bodyfont);if(themeBrush)DeleteObject(themeBrush);if(editBrush)DeleteObject(editBrush);if(linkfont)DeleteObject(linkfont);if(tabfont)DeleteObject(tabfont);if(titlefont)DeleteObject(titlefont);if(gpToken)GdiplusShutdown(gpToken);CoUninitialize();ExitProcess(0);
 }
