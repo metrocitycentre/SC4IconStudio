@@ -46,7 +46,7 @@ static void drawgrid(const DRAWITEM*d){
  e=(RECT){r.r-1,r.t,r.r,r.b};fillcolor(dc,e,selected?0x00824f2b:0x00d6d6d6);
  if(n>=gridN)return;
  int id=visibleIds[gridMatches[n]],m=sel(maincombo);if(m<0||m>=COUNT(menus))m=0;
- const unsigned char*ring=rings[menus[m].ring];static unsigned char thumb[44*44*4];
+ const unsigned char*ring=menuring(m,sel(subcombo));static unsigned char thumb[44*44*4];
  for(int y=0;y<44;y++)for(int x=0;x<44;x++){
   int p=(y*44+x)*4,q=(y*44+x)*2,rp=(y*176+44+x)*4;
   unsigned char c[4];memcpy(c,background+rp,4);

@@ -32,6 +32,8 @@ static int nearline(int x,int y,int ax,int ay,int bx,int by,int width){
  IP cross=(IP)px*dy-(IP)py*dx;
  return 4*cross*cross<=(IP)width*width*l;
 }
+#include "intent.h"
+static int mirrorDrawing;
 static int renderdrawing(void){
  memset(hiMask,0,sizeof(hiMask));const char*p=drawing;int shapes=0;
  while(*(p=skip(p))&&shapes<64){
@@ -61,6 +63,11 @@ static int renderdrawing(void){
   }
  }
  if(!shapes||*skip(p))return 0;
+ if(mirrorDrawing){
+  for(int y=32;y<144;y++)for(int x=32;x<88;x++){
+   int a=y*176+x,b=y*176+175-x;unsigned char t=hiMask[a];hiMask[a]=hiMask[b];hiMask[b]=t;
+  }
+ }
  unsigned char fg[44*44];int total=0;
  for(int y=0;y<44;y++)for(int x=0;x<44;x++){
   int t=0;for(int j=0;j<4;j++)for(int i=0;i<4;i++)t+=hiMask[(y*4+j)*176+x*4+i];
@@ -136,23 +143,20 @@ static void logdetail(const char*prefix,const char*value){
    No model-supplied code, markup, or file paths are executed. */
 static void builddrawingrequest(int attempt,const char*reason){
  static const char instructions[]=
- "You are a skilled pictogram designer. Draw the specific subject described by the user as NEW vector artwork. "
- "Create a clear, recognizable flat white silhouette for a tiny 28 pixel city-building menu icon. "
- "Use strong distinctive outlines and a few large negative spaces. Avoid tiny details, text, letters, shading, frames, and backgrounds. "
- "Keep all artwork inside a circle centered at 50,50 with radius 43. Use the actual defining features of the subject; for a named landmark depict its distinctive architecture. "
- "Return a JSON object with one string property drawing. The string is a sequence of commands separated by semicolons. "
- "All coordinates and sizes are integers from 0 to 100. Commands: "
- "R x y width height = filled rectangle; C x y radius = filled circle; E x y radiusX radiusY = filled ellipse; "
- "P x1 y1 x2 y2 x3 y3 [more x y pairs] = filled polygon, maximum 16 points; "
- "L x1 y1 x2 y2 width = thick line; B x1 y1 controlX controlY x2 y2 width = quadratic curve; "
- "H x y radius = erase circle; Q x y width height = erase rectangle; O x y radiusX radiusY = erase ellipse. "
- "Commands draw in order, so erase windows or holes after filling. Use 3 to 20 commands. "
- "Example lighthouse: P 38 78 43 32 57 32 62 78; R 35 26 30 6; P 34 24 50 12 66 24; R 33 78 34 6; Q 45 40 10 8. "
- "Example bicycle: C 25 66 17; H 25 66 12; C 75 66 17; H 75 66 12; L 25 66 43 42 4; "
- "L 43 42 58 66 4; L 58 66 25 66 4; L 58 66 67 40 4; L 67 40 75 66 4; L 60 38 73 38 4. "
- "Do not return a catalogue name or an explanation. Return only the JSON object.";
+ "Design a distinctive flat white wayfinding pictogram for a 28px city-building menu. "
+ "Identify the object implied by the prompt and menu/submenu. Draw its defining features, not an unrelated symbol. "
+ "For pool hall or billiards draw a cue, 8 ball, table or triangle; swimming pool means water and ladder. "
+ "For racetrack draw a circuit or racing vehicle. Choose a fresh composition each time. "
+ "Avoid text, shading, backgrounds, tiny details and frames. Keep shapes inside a circle centered 50,50 radius 40. "
+ "Return JSON with only drawing, a string of semicolon-separated commands using integer coordinates 0-100. "
+ "R x y width height rectangle; C x y radius circle; E x y rx ry ellipse; "
+ "P x1 y1 x2 y2 x3 y3 [more pairs] polygon; L x1 y1 x2 y2 width line; "
+ "B x1 y1 controlX controlY x2 y2 width curve. "
+ "H x y radius, Q x y width height, O x y rx ry erase circle, rectangle, ellipse. "
+ "Draw 3-12 commands in order. Lighthouse example: P 38 78 43 32 57 32 62 78; R 35 26 30 6; P 34 24 50 12 66 24; Q 45 40 10 8. "
+ "Return no explanation.";
  int n=append(body,0,sizeof(body),"{\"model\":\"llama3.2:3b\",\"stream\":true,\"keep_alive\":\"5m\","
-  "\"options\":{\"num_predict\":800,\"temperature\":");
+  "\"options\":{\"num_predict\":360,\"temperature\":");
  n=append(body,n,sizeof(body),attempt==0?"0.2":attempt==1?"0.4":"0.6");
  n=append(body,n,sizeof(body),"},\"format\":{\"type\":\"object\",\"properties\":{\"drawing\":{\"type\":\"string\"}},"
   "\"required\":[\"drawing\"],\"additionalProperties\":false},\"system\":\"");
@@ -172,13 +176,54 @@ static void builddrawingrequest(int attempt,const char*reason){
  }
  append(body,n,sizeof(body),"\"}");
 }
+/* For well-defined subjects, ask the model to choose between three
+   recognizable compositions. The renderer supplies clean, compact geometry. */
+static int planwithmodel(unsigned seed){
+ char response[1024],choice[32];
+ int ids[3];
+ for(int i=0;i<3;i++)ids[i]=resolveintent(requestText,menuContext,(i+seed)%3);
+ if(ids[0]==999)return 0;
+ int n=append(body,0,sizeof(body),"{\"model\":\"llama3.2:3b\",\"stream\":true,\"keep_alive\":\"5m\","
+  "\"options\":{\"num_predict\":32,\"temperature\":0.7},"
+  "\"format\":{\"type\":\"object\",\"properties\":{\"choice\":{\"type\":\"string\",\"enum\":[\"0\",\"1\",\"2\"]}},\"required\":[\"choice\"],\"additionalProperties\":false},\"prompt\":\"");
+ n=append(body,n,sizeof(body),"Choose one recognizable pictogram composition for: ");
+ n=jsontext(body,n,sizeof(body),requestText);
+ n=append(body,n,sizeof(body)," in ");n=jsontext(body,n,sizeof(body),menuContext);
+ n=append(body,n,sizeof(body),". Choose 0, 1 or 2. Prefer the composition that best represents the request. ");
+ /* Describe the actual candidate subjects to the planner. */
+ for(int i=0;i<3;i++){
+  char label[4]={(char)('0'+i),':',' ',0};
+  n=append(body,n,sizeof(body),label);
+  static const char *names[]={"billiard ball","pool table","pool cue","swimming pool","race circuit","horse head","curved city hall towers","CN Tower","Eiffel Tower","clock tower","Space Needle","stepped skyscraper","Tower Bridge"};
+  static const char *extras[]={"pool triangle","skyscraper","bank building","water treatment tanks","race circuit"};
+  const char *d=ids[i]>=0&&ids[i]<13?names[ids[i]]:ids[i]<0&&ids[i]>=-5?extras[-1-ids[i]]:"object";
+  n=jsontext(body,n,sizeof(body),d);
+  n=append(body,n,sizeof(body),". ");
+ }
+ append(body,n,sizeof(body),"\"}");
+ generationBudget=12000;response[0]=choice[0]=0;
+ int ok=streamrequest(body,response,sizeof(response));generationBudget=42000;
+ int selected=(int)(seed%3);
+ if(ok&&findstring(response,"choice",choice,sizeof(choice))&&choice[0]>='0'&&choice[0]<='2'&&!choice[1])
+  selected=choice[0]-'0';
+ else logline("Using local subject composition after planner timeout or invalid response");
+ const char*d=intentdrawing(ids[selected]);if(!d||cancelled())return 0;
+ append(drawing,0,sizeof(drawing),d);mirrorDrawing=(seed/3)%2;
+ if(renderdrawing()){logline("Subject composition rendered");return 1;}return 0;
+}
 static int ollama(void){
  generatedFallback=0;
  logdetail("Icon prompt: ",requestText);
  static char response[8192],reason[160];
 
  reason[0]=0;
- for(int attempt=0;attempt<3;attempt++){
+ static unsigned generationSequence;
+ unsigned seed=++generationSequence;
+ mirrorDrawing=0;
+ if(resolveintent(requestText,menuContext,0)!=999&&planwithmodel(seed))return 1;
+ if(cancelled())return 0;
+ mirrorDrawing=0;
+ for(int attempt=0;attempt<1;attempt++){
   if(cancelled())return 0;
   __atomic_store_n(&vectorAttempt,attempt+1,__ATOMIC_RELEASE);
   PostMessageW(mainwin,0x8004,0,0);
@@ -187,27 +232,27 @@ static int ollama(void){
   int bytes=0;while(body[bytes])bytes++;logcode("Generation request bytes: ",bytes);
   __atomic_store_n(&streamChars,0,__ATOMIC_RELEASE);
   response[0]=drawing[0]=0;
-  if(!streamrequest(body,response,sizeof(response))){
-   if(!cancelled()){
-    logline(pingollama()?"Ollama health check succeeded after failure":"Ollama health check failed after generation");
-    failwith(L"Ollama generation failed or timed out. See the log for details.","Generation stream failed");
+  if(streamrequest(body,response,sizeof(response))){
+   if(findstring(response,"drawing",drawing,sizeof(drawing))){
+    normalizedrawing();
+    logdetail("Generated vector: ",drawing);
+    if(renderdrawing()){logline("Generated vector validated and rendered");return 1;}
    }
-   return 0;
-  }
-  if(findstring(response,"drawing",drawing,sizeof(drawing))){
-   normalizedrawing();
-   logdetail("Generated vector: ",drawing);
-   if(renderdrawing()){
-    logline("Generated vector validated and rendered");return 1;
-   }
-   append(reason,0,sizeof(reason),"invalid commands, empty or clipped silhouette");
-  }else{
-   logdetail("Invalid model response: ",response);
-   append(reason,0,sizeof(reason),"response did not contain a drawing string");
-  }
-  logdetail("Vector validation failed: ",reason);
+   logline("Model vector failed validation");
+  }else if(cancelled())return 0;
+  else logline("Model request failed or reached time limit");
  }
- failwith(L"Ollama could not produce a valid vector after three attempts. See the log for details.","Vector generation exhausted retries");
+ /* Recover only when the prompt has a specific, recognized subject. */
+ int subject=resolveintent(requestText,menuContext,seed);
+ const char *recipe=intentdrawing(subject);
+ if(recipe&&!cancelled()){
+  append(drawing,0,sizeof(drawing),recipe);
+  mirrorDrawing=(seed/3)%2;
+  if(renderdrawing()){
+   generatedFallback=1;logline("Rendered subject-specific recovery artwork");return 1;
+  }
+ }
+ failwith(L"Could not generate a suitable icon within the time limit. Try a clearer object description. See the log.","Generation exhausted");
  return 0;
 }
 static U aiworker(void*unused){

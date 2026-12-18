@@ -13,6 +13,7 @@ Ollama must be running with llama3.2:3b loaded before the Generate and Import ta
 ## Documentation
 
 - [Getting started](docs/getting-started.md)
+- [Generating icons](docs/generation.md)
 - [Importing and tracing](docs/tracing.md)
 - [Support and problem reports](docs/support.md)
 - [Development and builds](docs/development.md)

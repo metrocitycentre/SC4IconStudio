@@ -11,6 +11,7 @@ typedef struct {H event,closed;volatile U result,bytes,error;} StreamState;
 static StreamState streamState;
 static volatile int cancelGeneration;
 static UP lastProgress;
+static UP generationBudget=42000;
 static int streamChars;
 static void httpcallback(H h,UP context,U code,void*info,U length){
  StreamState*s=(StreamState*)context;if(!s)return;
@@ -34,10 +35,10 @@ static int streamrequest(const char*body,char*output,int cap){
  H session=0,conn=0,req=0;int ok=0,callbackSet=0,used=0,lineLen=0,done=0;
  const char *stage="create events";
  static char line[8192],piece[4096],buf[2048];
- UP deadline=GetTickCount64()+300000;
+ UP deadline=GetTickCount64()+generationBudget;
  memset(&streamState,0,sizeof(streamState));streamState.event=CreateEventW(0,1,0,0);streamState.closed=CreateEventW(0,1,0,0);
  if(!streamState.event||!streamState.closed)goto cleanup;
- stage="open session";session=WinHttpOpen(L"SC4 Icon Studio/0.2.2",1,0,0,0x10000000);if(!session)goto cleanup;
+ stage="open session";session=WinHttpOpen(L"SC4 Icon Studio/0.2.3",1,0,0,0x10000000);if(!session)goto cleanup;
  WinHttpSetTimeouts(session,5000,10000,600000,600000);
  stage="connect";conn=WinHttpConnect(session,L"127.0.0.1",11434,0);if(!conn)goto cleanup;
  stage="open request";req=WinHttpOpenRequest(conn,L"POST",L"/api/generate",0,0,0,0);if(!req)goto cleanup;

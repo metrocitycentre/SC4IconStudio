@@ -8,7 +8,11 @@ From the repository root, install Pillow and run
 python3 -m pip install Pillow
 sh work/build.sh
 gcc -O2 tests/test-trace.c -o /tmp/sc4-trace-test
+gcc -O2 tests/test-intent.c -o /tmp/test-intent
+/tmp/test-intent
 /tmp/sc4-trace-test
+gcc -O2 tests/test-intent.c -o /tmp/test-intent
+/tmp/test-intent
 ```
 
 The executable is written to `app/SC4 Icon Studio.exe`. The build extracts named layers from assets/Panda-Menu-Icon-Template.psd, reads assets/mainmenu_list-csv.csv, and regenerates icon sprites, embedded photos and Windows resources. Build scripts run from the repository root.

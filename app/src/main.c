@@ -111,11 +111,17 @@ static void over(unsigned char*d,const unsigned char*s){
  for(int k=0;k<3;k++)d[k]=(unsigned char)((s[k]*a*255+d[k]*b*(255-a)+oa/2)/oa);
  d[3]=(unsigned char)((oa+127)/255);
 }
+/* Zoning shares a PSD layer. Its submenus use the standard R/C/I palettes. */
+static const unsigned char *menuring(int m,int sub){
+ if(m==1&&sub==1)return rings[5];
+ if(m==1&&sub==2)return rings[6];
+ return rings[menus[m].ring];
+}
 static void generate(void){
  int m=sel(activeTab==2?genmain:activeTab==1?importmain:maincombo),c=iconindex();
  if((activeTab==2&&!genReady)||(activeTab==1&&!sampled)){ready=0;InvalidateRect(mainwin,0,1);return;}
  if(m<0||m>=COUNT(menus)||(!activeTab&&(c<0||c>=COUNT(conceptNames))))return;
- const unsigned char *ring=rings[menus[m].ring],*sp=activeTab==2?customSprite:activeTab==1?importSprite:sprites[c];
+ const unsigned char *ring=menuring(m,sel(activeTab==2?gensub:activeTab==1?importsub:subcombo)),*sp=activeTab==2?customSprite:activeTab==1?importSprite:sprites[c];
  for(int y=0;y<44;y++)for(int x=0;x<176;x++){
   int p=(y*176+x)*4,cell=x/44,lx=x%44,spidx=(y*44+lx)*2;
   unsigned char*d=pixels+p;memcpy(d,background+p,4);
@@ -295,7 +301,7 @@ static void setright(void){
  W t[160];
  if(running){copy(t,L"Ollama ",160);cat(t,ollamaVersion,160);}
  else copy(t,installed?L"Ollama stopped":L"Ollama unavailable",160);
- cat(t,L" | v0.2.2, 18 Dec 2026",160);
+ cat(t,L" | v0.2.3, 18 Dec 2026",160);
  SetWindowTextW(previewbtn,t);InvalidateRect(previewbtn,0,1);
 }
 static H newdialog(int kind,const W*title,int cw,int ch){
@@ -348,7 +354,7 @@ static void aboutdialog(void){
  H d=newdialog(2,L"About SC4 Icon Studio",310,286);if(!d)return;
  H ic=child(d,L"STATIC",L"",3,22,20,48,48,0);SendMessageW(ic,0x170,(UP)appicon,0);
  H title=child(d,L"STATIC",L"SC4 Icon Studio",0,82,16,224,38,0);SendMessageW(title,0x30,(UP)titlefont,1);
- child(d,L"STATIC",L"Version 0.2.2  |  18 Dec 2026",0,84,56,220,22,0);
+ child(d,L"STATIC",L"Version 0.2.3  |  18 Dec 2026",0,84,56,220,22,0);
  child(d,L"STATIC",L"Create Maxis-inspired four-state menu icons",0,22,88,282,20,0);
  child(d,L"STATIC",L"Based on Panda's Circle Template",0,22,110,282,20,0);
  licenseLink=child(d,L"STATIC",L"License",0x100,22,138,64,22,311);
@@ -540,6 +546,9 @@ static IP wndproc(H h,U msg,UP wp,IP lp){
   textedit=pagecontrol(2,L"EDIT",L"",0x00810080,42,255,708,26,109);
   SendMessageW(textedit,0xc5,120,0);
   generatebtn=pagecontrol(2,L"BUTTON",L"Generate",0x10000,42,291,210,30,110);
+  pagecontrol(2,L"STATIC",L"Prompt tips",0,42,331,708,20,0);
+  pagecontrol(2,L"STATIC",L"• Use 3–4 clear keywords.\n• Name the object and its purpose.\n• Avoid specific landmarks.",0,42,353,340,66,0);
+  pagecontrol(2,L"STATIC",L"• Pick the matching menu and submenu.\n• Prefer simple, recognizable silhouettes.\n• Generate again to try another variation.",0,404,353,346,66,0);
   pagecontrol(1,L"STATIC",L"Select the Main Menu template",0,42,123,343,20,0);
   importmain=pagecontrol(1,L"COMBOBOX",L"",0x00210003,42,145,343,220,114);
   pagecontrol(1,L"STATIC",L"Submenu",0,42,179,343,20,0);
@@ -565,7 +574,7 @@ static IP wndproc(H h,U msg,UP wp,IP lp){
   for(int i=0;i<4;i++)control(L"STATIC",labels[i],1,24+132*i,580,132,24,0);
   control(L"STATIC",L"",0x10,0,617,792,2,0);
   statuswin=control(L"STATIC",L"Starting...",0,24,628,420,24,0);
-  previewbtn=control(L"STATIC",L"Ollama unavailable | v0.2.2, 18 Dec 2026",2,450,628,318,24,0);
+  previewbtn=control(L"STATIC",L"Ollama unavailable | v0.2.3, 18 Dec 2026",2,450,628,318,24,0);
   for(int i=0;i<COUNT(menus);i++){add(maincombo,menus[i].name);add(genmain,menus[i].name);add(importmain,menus[i].name);}
   setsel(maincombo,0);setsel(genmain,0);setsel(importmain,0);subs();initializing=0;generate();aicontrols();
   logline("Application window initialized");status(L"Checking Ollama installation...");
@@ -617,7 +626,7 @@ static IP wndproc(H h,U msg,UP wp,IP lp){
   }
   if(id==112&&notify==0){
    int old=iconindex();allIcons=SendMessageW(allcheck,0xf0,0,0)==1;
-   EnableWindow(maincombo,!allIcons);EnableWindow(subcombo,!allIcons);
+
    fillicons(old);generate();status(L"Preview updated.");
   }
   if(id==104){if(activeTab==2&&(!genReady||dirty)){status(L"Generate the icon first.");}else{generate();status(L"Preview refreshed.");logline("Preview refreshed");}}
@@ -685,7 +694,7 @@ extern int InitCommonControlsEx(const ICC*);
 void entry(void){
 
  GPSTART gp={1,0,0,0};GdiplusStartup(&gpToken,&gp,0);
- CoInitializeEx(0,2);inst=GetModuleHandleW(0);settings();if(logEnabled){prunelog();logline("SC4 Icon Studio v0.2.2 starting");}
+ CoInitializeEx(0,2);inst=GetModuleHandleW(0);settings();if(logEnabled){prunelog();logline("SC4 Icon Studio v0.2.3 starting");}
  appicon=LoadImageW(inst,(const W*)(UP)1,1,48,48,0);
  tabfont=CreateFontW(-15,0,0,0,700,0,0,0,1,0,0,5,0,L"Segoe UI");
  linkfont=CreateFontW(-12,0,0,0,400,0,1,0,1,0,0,5,0,L"Segoe UI");

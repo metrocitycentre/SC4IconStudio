@@ -12,3 +12,9 @@ jobs:
       - run: sh work/build.sh
       - run: gcc -O2 tests/test-trace.c -o /tmp/sc4-trace-test && /tmp/sc4-trace-test
       - run: python tests/test-catalog.py
+      - run: python tests/sync-render-fixture.py --check
+      - run: gcc -O2 tests/test-intent.c -o /tmp/test-intent && /tmp/test-intent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SC4-Icon-Studio-Windows-x64
+          path: app/SC4 Icon Studio.exe
