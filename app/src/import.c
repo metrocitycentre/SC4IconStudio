@@ -8,11 +8,6 @@ extern int GdipCreateBitmapFromScan0(int,int,int,int,unsigned char*,H*);
 extern int GdipGetImageGraphicsContext(H,H*),GdipDrawImageRectI(H,H,int,int,int,int);
 extern int GdipSetInterpolationMode(H,int),GdipDeleteGraphics(H),GdipDisposeImage(H);
 
-typedef struct {
- U size;H owner,instance;const W*filter;W*custom;U maxCustom,index;
- W*file;U maxFile;W*title;U maxTitle;const W*dir,*caption;U flags;
- W fileOffset,extension;const W*defExt;IP data;H hook;const W*templ;void*reserved;U reserved2,flagsEx;
-} OPENFILE;
 extern int GetOpenFileNameW(OPENFILE*);
 static UP gpToken;
 

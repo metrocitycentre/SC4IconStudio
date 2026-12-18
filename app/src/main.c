@@ -7,12 +7,14 @@ typedef unsigned long long UP;
 typedef long long IP;
 typedef void* H;
 typedef struct {int l,t,r,b;} RECT;
+typedef struct {U type,id,item,action,state;H window,dc;RECT rect;UP data;} DRAWITEM;
 typedef struct {H hwnd; U message; UP wParam; IP lParam; U time; int x,y; U priv;} MSG;
 typedef struct {H hdc; int erase; RECT rect; int restore,inc; unsigned char reserved[32];} PAINT;
 typedef IP (*PROC)(H,U,UP,IP);
 typedef struct {U style; PROC proc; int cls,win; H inst,icon,cursor,brush; const W *menu,*name;} WC;
 typedef struct {U size; int width,height; unsigned short planes,bits; U compression,sizeImage; int xppm,yppm; U used,important;} BMI;
 typedef struct {H owner,root; W *display; const W *title; U flags; H callback; IP param; int image;} BROWSE;
+extern const W* GetCommandLineW(void);
 extern H GetModuleHandleW(const W*);
 extern unsigned short RegisterClassW(const WC*);
 extern H CreateWindowExW(U,const W*,const W*,U,int,int,int,int,H,H,H,H);
@@ -45,6 +47,7 @@ void *memcpy(void*d,const void*s,UP n){unsigned char*a=d;const unsigned char*b=s
 #include "catalog.h"
 #define COUNT(a) ((int)(sizeof(a)/sizeof((a)[0])))
 static H mainwin,maincombo,subcombo,iconcombo,folderedit,genmain,tabwin;
+static int uiCapture;
 static int activeTab,genReady,pendingGenerate,launchingAutomatically,generatedFallback;
 static H gensub,importsub;
 static H importmain,importedit,importbrowse,importload,importdelete,importsample;
@@ -279,9 +282,32 @@ static void cancelrequest(void){
 
 static W statusText[256],actionHistory[12][256];
 static int actionCount;
+static int scaleX(int),scaleY(int);
+static void themeregister(H,int,int,int,int);
+static void themelayout(void);
+static void themedbutton(const DRAWITEM*,const W*,int);
+static H themeBrush,editBrush,bodyfont,symbolfont;
+static int dpi;
+static H checkHandles[64];static int checkValues[64],checkN;
+static int checkslot(H h){for(int i=0;i<checkN;i++)if(checkHandles[i]==h)return i;return -1;}
+static IP themeSend(H h,U m,UP w,IP l){
+ int i=checkslot(h);
+ if(i>=0&&m==0xf0)return checkValues[i];
+ if(i>=0&&m==0xf1){checkValues[i]=(int)w;InvalidateRect(h,0,1);return 0;}
+ return SendMessageW(h,m,w,l);
+}
+#define SendMessageW themeSend
+static void checkclick(H h){int i=checkslot(h);if(i>=0){checkValues[i]=!checkValues[i];InvalidateRect(h,0,1);}}
 static H child(H parent,const W*cls,const W*txt,U style,int x,int y,int w,int h,int id){
+ int x0=x,y0=y,w0=w,h0=h;int checkbox=cls[0]=='B'&&cls[1]=='U'&&(style&15)==3;
+ if(parent==mainwin){x=scaleX(x);y=scaleY(y);w=scaleX(w);h=scaleY(h);}
+ else {x=x*dpi/96;y=y*dpi/96;w=w*dpi/96;h=h*dpi/96;}
+ if(cls[0]=='C'&&cls[1]=='O'&&cls[2]=='M')style|=0x210;
+ if(checkbox)style=(style&~15u)|11;
+ if(cls[0]=='B'&&cls[1]=='U'&&((style&15)==0||(style&15)==1||(style&15)==11))style=(style&~15u)|11;
  H c=CreateWindowExW(0,cls,txt,0x50000000u|style,x,y,w,h,parent,(H)(IP)id,inst,0);
- if(c)SendMessageW(c,0x30,(UP)GetStockObject(17),1);return c;
+ if(c){if(checkbox&&checkN<64){checkHandles[checkN]=c;checkValues[checkN++]=0;}SendMessageW(c,0x30,(UP)bodyfont,1);if(parent==mainwin)themeregister(c,x0,y0,w0,h0);}
+ return c;
 }
 static H control(const W*cls,const W*txt,U style,int x,int y,int w,int h,int id){
  return child(mainwin,cls,txt,style,x,y,w,h,id);
@@ -301,19 +327,23 @@ static void setright(void){
  W t[160];
  if(running){copy(t,L"Ollama ",160);cat(t,ollamaVersion,160);}
  else copy(t,installed?L"Ollama stopped":L"Ollama unavailable",160);
- cat(t,L" | v0.2.3, 18 Dec 2026",160);
+ cat(t,L" | v0.3.0, 18 Dec 2026",160);
  SetWindowTextW(previewbtn,t);InvalidateRect(previewbtn,0,1);
 }
 static H newdialog(int kind,const W*title,int cw,int ch){
  dialogKind=kind;U style=0x00c80000u;
- RECT r={0,0,cw,ch};AdjustWindowRectEx(&r,style,0,0);
+ RECT r={0,0,cw*dpi/96,ch*dpi/96};AdjustWindowRectEx(&r,style,0,0);
  int w=r.r-r.l,h=r.b-r.t;
  H d=CreateWindowExW(0,L"SC4IconStudioDialog",title,style,(GetSystemMetrics(0)-w)/2,(GetSystemMetrics(1)-h)/2,w,h,mainwin,0,inst,0);
  if(!d){dialogKind=0;return 0;}dialogwin=d;EnableWindow(mainwin,0);ShowWindow(d,1);UpdateWindow(d);return d;
 }
+extern int IsChild(H,H);
 static void closedialog(void){
  H d=dialogwin;dialogwin=0;dialogKind=0;
- if(d)DestroyWindow(d);EnableWindow(mainwin,1);SetFocus(mainwin);
+ if(d){
+  for(int i=0;i<checkN;){if(IsChild(d,checkHandles[i])){checkN--;checkHandles[i]=checkHandles[checkN];checkValues[i]=checkValues[checkN];}else i++;}
+  DestroyWindow(d);
+ }EnableWindow(mainwin,1);SetFocus(mainwin);
 }
 #include "psscripts.h"
 static H managementProcess;
@@ -351,17 +381,17 @@ static void settingsdialog(void){
  child(d,L"BUTTON",L"Cancel",0x10000,430,224,90,30,307);
 }
 static void aboutdialog(void){
- H d=newdialog(2,L"About SC4 Icon Studio",310,286);if(!d)return;
+ H d=newdialog(2,L"About SC4 Icon Studio",370,286);if(!d)return;
  H ic=child(d,L"STATIC",L"",3,22,20,48,48,0);SendMessageW(ic,0x170,(UP)appicon,0);
- H title=child(d,L"STATIC",L"SC4 Icon Studio",0,82,16,224,38,0);SendMessageW(title,0x30,(UP)titlefont,1);
- child(d,L"STATIC",L"Version 0.2.3  |  18 Dec 2026",0,84,56,220,22,0);
+ H title=child(d,L"STATIC",L"SC4 Icon Studio",0,82,16,224,38,0);SendMessageW(title,0x30,(UP)tabfont,1);
+ child(d,L"STATIC",L"Version 0.3.0  |  18 Dec 2026",0,84,56,220,22,0);
  child(d,L"STATIC",L"Create Maxis-inspired four-state menu icons",0,22,88,282,20,0);
  child(d,L"STATIC",L"Based on Panda's Circle Template",0,22,110,282,20,0);
  licenseLink=child(d,L"STATIC",L"License",0x100,22,138,64,22,311);
  supportLink=child(d,L"STATIC",L"Support",0x100,94,138,70,22,312);
  SendMessageW(licenseLink,0x30,(UP)linkfont,1);SendMessageW(supportLink,0x30,(UP)linkfont,1);
  child(d,L"STATIC",L"Developed by",0,22,174,260,20,0);
- child(d,L"BUTTON",L"OK",0x10001,184,248,88,28,308);
+ child(d,L"BUTTON",L"OK",0x10001,260,248,88,28,308);
 }
 extern const unsigned char _binary_work_eggphotos_bin_start[];
 #define EGG_W 873
@@ -394,14 +424,26 @@ static void generatingdialog(void){
 }
 typedef struct {U a;W b,c;unsigned char d[8];} GUID;
 static void addnum(W*,int,int);
+extern H CreateSolidBrush(U),SelectObject(H,H);
+extern int FillRect(H,const RECT*,H),DrawTextW(H,const W*,int,RECT*,U),SetTextColor(H,U);
+static void fillcolor(H,RECT,U);
+#include "theme.c"
+typedef struct {
+ U size;H owner,instance;const W*filter;W*custom;U maxCustom,index;
+ W*file;U maxFile;W*title;U maxTitle;const W*dir,*caption;U flags;
+ W fileOffset,extension;const W*defExt;IP data;H hook;const W*templ;void*reserved;U reserved2,flagsEx;
+} OPENFILE;
+extern int GetOpenFileNameW(OPENFILE*);
 #include "support.c"
 extern int SetTextColor(H,U);
 static IP dialogproc(H h,U msg,UP wp,IP lp){
- if(msg==0x138){
-  SetBkColor((H)wp,0x00ffffff);
-  if((H)lp==licenseLink||(H)lp==supportLink)SetTextColor((H)wp,0x00a35b18);
-  return (IP)GetSysColorBrush(5);
+ if(msg==0x138||msg==0x135){SetBkMode((H)wp,1);SetTextColor((H)wp,TC_TEXT);
+  if((H)lp==licenseLink||(H)lp==supportLink)SetTextColor((H)wp,TC_CYAN);
+  return (IP)GetStockObject(5);
  }
+ if(msg==0x133){SetTextColor((H)wp,TC_TEXT);SetBkColor((H)wp,TC_PANEL);return (IP)editBrush;}
+ if(msg==0x2b&&lp){DRAWITEM*d=(DRAWITEM*)lp;if(d->type==3){drawcombo(d);return 1;}if(checkslot(d->window)>=0){drawcheckbox(d);return 1;}W label[160];GetWindowTextW(d->window,label,160);themedbutton(d,label,0);return 1;}
+ if(msg==0x2c&&lp){((U*)lp)[4]=22*dpi/96;return 1;}
  if(h==eggwin&&eggwin){
   if(msg==0x201||msg==0x204||msg==0x207||msg==0x10){closeegg();return 0;}
   if(msg==0x0f){
@@ -417,9 +459,9 @@ static IP dialogproc(H h,U msg,UP wp,IP lp){
  }
  if(msg==0x113&&h==dialogwin&&dialogKind==3){if(!cancelled())updateprogress();return 0;}
  if(msg==0x111){
+  if(((wp>>16)&65535)==0)checkclick((H)lp);
   int id=wp&65535;
-  if(dialogKind==4&&(id==510||id==511)){sfcommand(id);return 0;}
-  if(dialogKind==4&&id==513&&!sfSending){sfbrowser();return 0;}
+  if(dialogKind==4){sfcommand(id,wp>>16);return 0;}
   if(id==311||id==312){ShellExecuteW(h,L"open",L"https://metrocitycentre.github.io/",0,0,1);return 0;}
   if(id==302)browse();
   if(id==303){manageollama();return 0;}
@@ -434,10 +476,19 @@ static IP dialogproc(H h,U msg,UP wp,IP lp){
   if(id==310&&dialogKind==3){cancelrequest();return 0;}
   if(id==307||id==308){closedialog();return 0;}
  }
- if(msg==0x10){if(dialogKind==4&&sfSending)return 0;if(h==eggwin){closeegg();return 0;}if(dialogKind==3)cancelrequest();else closedialog();return 0;}
- if(msg==0x0f&&dialogKind==2&&h==dialogwin){
-  PAINT p;H dc=BeginPaint(h,&p);BMI bi={0};bi.size=40;bi.width=logoWidth;bi.height=-logoHeight;bi.planes=1;bi.bits=32;
-  StretchDIBits(dc,22,196,250,32,0,0,logoWidth,logoHeight,logoPixels,&bi,0,0x00cc0020);EndPaint(h,&p);return 0;
+ if(msg==0x10){if(dialogKind==4){sfshotclear();closedialog();return 0;}if(h==eggwin){closeegg();return 0;}if(dialogKind==3)cancelrequest();else closedialog();return 0;}
+ if(msg==0x0f&&h==dialogwin){
+  PAINT p;H dc=BeginPaint(h,&p);
+  fillcolor(dc,(RECT){0,0,900*dpi/96,700*dpi/96},TC_BG);
+  fillcolor(dc,(RECT){0,0,900*dpi/96,3*dpi/96},TC_BLUE);
+  if(dialogKind==2){
+   fillcolor(dc,(RECT){18*dpi/96,192*dpi/96,280*dpi/96,237*dpi/96},0x00e8d7c5);
+   BMI bi={0};bi.size=40;bi.width=logoWidth;bi.height=-logoHeight;bi.planes=1;bi.bits=32;
+   StretchDIBits(dc,23*dpi/96,198*dpi/96,250*dpi/96,32*dpi/96,0,0,logoWidth,logoHeight,logoPixels,&bi,0,0x00cc0020);
+  }
+  if(dialogKind==1)fillcolor(dc,(RECT){20*dpi/96,208*dpi/96,520*dpi/96,209*dpi/96},TC_EDGE);
+  if(dialogKind==4)sfpaint(dc);
+  EndPaint(h,&p);return 0;
  }
  return DefWindowProcW(h,msg,wp,lp);
 }
@@ -467,24 +518,14 @@ static void gentext(void){
  status(L"Could not start generation.");logline("Generation worker creation failed");
  MessageBoxW(mainwin,L"Could not start generation.",L"Generate",0x30);
 }
-typedef struct {U type,id,item,action,state;H window,dc;RECT rect;UP data;} DRAWITEM;
 extern H CreateSolidBrush(U),SelectObject(H,H);
 extern int FillRect(H,const RECT*,H),DrawTextW(H,const W*,int,RECT*,U),SetTextColor(H,U);
 static void fillcolor(H dc,RECT r,U color){
  H brush=CreateSolidBrush(color);if(brush){FillRect(dc,&r,brush);DeleteObject(brush);}
 }
 static void drawtab(const DRAWITEM*d){
- int selected=d->id==(U)(120+activeTab);
- RECT r=d->rect;H dc=d->dc;
- fillcolor(dc,r,0x00ffffff);
- RECT edge={r.l,r.t,r.r,r.t+(selected?3:1)};
- fillcolor(dc,edge,selected?0x00824f2b:0x00b9b9b9);
- edge=(RECT){r.l,r.t,r.l+1,r.b};fillcolor(dc,edge,0x00b9b9b9);
- edge=(RECT){r.r-1,r.t,r.r,r.b};fillcolor(dc,edge,0x00b9b9b9);
- edge=(RECT){r.l,r.b-1,r.r,r.b};fillcolor(dc,edge,selected?0x00ffffff:0x00b9b9b9);
- H old=SelectObject(dc,selected?tabfont:GetStockObject(17));SetBkMode(dc,1);SetTextColor(dc,(d->id!=120&&!aiReady)?0x00888888:0x00202020);
  const W*name=d->id==120?L"Choose an Icon":d->id==121?L"Import an Icon":L"Generate an Icon";
- DrawTextW(dc,name,-1,&r,0x25);if(old)SelectObject(dc,old);
+ themedbutton(d,name,d->id==(U)(120+activeTab));
 }
 #include "import.c"
 
@@ -507,81 +548,103 @@ static void switchpage(int page){
  InvalidateRect(mainwin,0,1);generate();EnableWindow(savebtn,!activeTab||(activeTab==1?sampled:(genReady&&!dirty)));
  status(page==2?L"Generate an icon.":page==1?L"Import an icon.":L"Predefined icons ready.");
 }
+static void makefonts(void){
+ symbolfont=CreateFontW(-19*dpi/96,0,0,0,400,0,0,0,1,0,0,5,0,L"Segoe UI Symbol");
+ bodyfont=CreateFontW(-15*dpi/96,0,0,0,400,0,0,0,1,0,0,5,0,L"Segoe UI");
+ tabfont=CreateFontW(-15*dpi/96,0,0,0,700,0,0,0,1,0,0,5,0,L"Segoe UI");
+ linkfont=CreateFontW(-12*dpi/96,0,0,0,400,0,1,0,1,0,0,5,0,L"Segoe UI");
+ titlefont=CreateFontW(-36*dpi/96,0,0,0,700,0,0,0,1,0,0,5,0,L"Segoe UI");
+}
+static void changedpi(int next,const RECT *suggested){
+ if(next<96||next==dpi)return;
+ H old[]={symbolfont,bodyfont,tabfont,linkfont,titlefont};dpi=next;makefonts();
+ H fresh[]={symbolfont,bodyfont,tabfont,linkfont,titlefont};
+ for(int i=0;i<themedN;i++){
+  H c=themed[i].hwnd,f=(H)SendMessageW(c,0x31,0,0);
+  for(int j=0;j<5;j++)if(f==old[j]){SendMessageW(c,0x30,(UP)fresh[j],1);break;}
+ }
+ for(int i=0;i<5;i++)if(old[i])DeleteObject(old[i]);
+ if(suggested)SetWindowPos(mainwin,0,suggested->l,suggested->t,suggested->r-suggested->l,suggested->b-suggested->t,0x14);
+ themelayout();
+}
 static IP wndproc(H h,U msg,UP wp,IP lp){
  if(msg==1){
   mainwin=h;initializing=1;
-  H ic=control(L"STATIC",L"",3,24,16,48,48,0);SendMessageW(ic,0x170,(UP)appicon,0);
-  H title=control(L"STATIC",L"SC4 Icon Studio",0,84,19,330,44,0);SendMessageW(title,0x30,(UP)titlefont,1);
-  control(L"STATIC",L"Create Maxis-inspired four-state menu icons",2,422,21,346,20,0);
-  control(L"STATIC",L"Based on Panda's Circle Template",2,422,41,346,20,0);
-  tabbuttons[0]=control(L"BUTTON",L"Choose an Icon",0x10000|0x0b,24,82,248,32,120);
-  tabbuttons[1]=control(L"BUTTON",L"Import an Icon",0x10000|0x0b,272,82,248,32,121);
-  tabbuttons[2]=control(L"BUTTON",L"Generate an Icon",0x10000|0x0b,520,82,248,32,122);
+  H title=control(L"STATIC",L"SC4 Icon Studio",0,104,30,320,56,0);SendMessageW(title,0x30,(UP)titlefont,1);
+  control(L"STATIC",L"Create Maxis-inspired four-state menu icons",2,870,35,305,22,0);
+  control(L"STATIC",L"Based on Panda's Circle Template",2,870,58,305,22,0);
+  control(L"BUTTON",L"Settings",0x10000,14,218,178,42,201);
+  control(L"BUTTON",L"Report a Problem",0x10000,14,268,178,42,206);
+  control(L"BUTTON",L"About",0x10000,14,318,178,42,203);
+  control(L"STATIC",L"SC4 Icon Studio",1,10,755,186,19,0);
+  control(L"STATIC",L"v0.3.0",1,10,773,186,15,0);
+  tabbuttons[0]=control(L"BUTTON",L"Choose an Icon",0x10000|0x0b,216,140,323,42,120);
+  tabbuttons[1]=control(L"BUTTON",L"Import an Icon",0x10000|0x0b,541,140,323,42,121);
+  tabbuttons[2]=control(L"BUTTON",L"Generate an Icon",0x10000|0x0b,866,140,320,42,122);
   EnableWindow(tabbuttons[1],0);EnableWindow(tabbuttons[2],0);
   for(int y=0;y<44;y++)for(int x=0;x<176;x++){
    int p=(y*176+x)*4,b=((x/4+y/4)&1)?62:48;
    checker[p]=checker[p+1]=checker[p+2]=(unsigned char)b;checker[p+3]=255;
   }
-  pagecontrol(0,L"STATIC",L"Main menu",0,42,123,330,20,0);
-  maincombo=pagecontrol(0,L"COMBOBOX",L"",0x00210003,42,145,343,220,101);
-  pagecontrol(0,L"STATIC",L"Submenu",0,404,123,346,20,0);
-  subcombo=pagecontrol(0,L"COMBOBOX",L"",0x00210003,404,145,346,220,102);
-  pagecontrol(0,L"STATIC",L"Icon Types",0,42,185,220,22,0);
-  
-  iconcombo=pagecontrol(0,L"COMBOBOX",L"",0x00210003,42,213,708,220,103);
-  pagecontrol(0,L"STATIC",L"Search icon types",0,42,241,330,18,0);
-  searchEdit=pagecontrol(0,L"EDIT",L"",0x00810080,42,260,302,25,130);
- pagecontrol(0,L"BUTTON",L"×",0x10000,344,260,28,25,134);
- allcheck=pagecontrol(0,L"BUTTON",L"Show All Icon Types",0x10000|0x23,566,237,184,22,112);
-  gridCount=pagecontrol(0,L"STATIC",L"",2,390,262,230,20,0);
-  gridPrev=pagecontrol(0,L"BUTTON",L"Previous",0x10000,626,259,60,26,131);
-  gridNext=pagecontrol(0,L"BUTTON",L"Next",0x10000,692,259,58,26,132);
-  for(int i=0;i<15;i++)gridButtons[i]=pagecontrol(0,L"BUTTON",L"",0x10000|0x0b,42+(i%5)*142,294+(i/5)*44,140,42,400+i);
-  gridReady=1;
-  pagecontrol(2,L"STATIC",L"Select the Main Menu template",0,42,123,708,20,0);
-  genmain=pagecontrol(2,L"COMBOBOX",L"",0x00210003,42,145,708,220,113);
-  pagecontrol(2,L"STATIC",L"Submenu",0,42,179,708,20,0);
-  gensub=pagecontrol(2,L"COMBOBOX",L"",0x00210003,42,200,708,220,135);
-  pagecontrol(2,L"STATIC",L"Generative Text",0,42,234,708,20,0);
-  textedit=pagecontrol(2,L"EDIT",L"",0x00810080,42,255,708,26,109);
+  pagecontrol(0,L"STATIC",L"Main menu",0,236,196,445,20,0);
+  maincombo=pagecontrol(0,L"COMBOBOX",L"",0x00210003,236,220,451,220,101);
+  pagecontrol(0,L"STATIC",L"Submenu",0,710,196,452,20,0);
+  subcombo=pagecontrol(0,L"COMBOBOX",L"",0x00210003,710,220,452,220,102);
+  pagecontrol(0,L"STATIC",L"Icon Types",0,236,250,445,20,0);
+  iconcombo=pagecontrol(0,L"COMBOBOX",L"",0x00210003,236,273,926,220,103);
+  pagecontrol(0,L"STATIC",L"Search icon types",0,236,302,250,19,0);
+  searchEdit=pagecontrol(0,L"EDIT",L"",0x00810080,236,323,275,27,130);
+  pagecontrol(0,L"BUTTON",L"×",0x10000,512,323,28,27,134);
+  allcheck=pagecontrol(0,L"BUTTON",L"Show All Icon Types",0x10000|3,548,324,190,25,112);
+  gridCount=pagecontrol(0,L"STATIC",L"",2,740,324,205,24,0);
+  gridPrev=pagecontrol(0,L"BUTTON",L"Previous",0x10000,951,322,103,29,131);
+  gridNext=pagecontrol(0,L"BUTTON",L"Next",0x10000,1059,322,103,29,132);
+  for(int i=0;i<15;i++)gridButtons[i]=pagecontrol(0,L"BUTTON",L"",0x10000|0x0b,236+(i%5)*186,358+(i/5)*57,181,52,400+i);
+  gridReady=1;themeinitips();
+  pagecontrol(2,L"STATIC",L"Select the Main Menu template",0,236,198,445,20,0);
+  genmain=pagecontrol(2,L"COMBOBOX",L"",0x00210003,236,221,451,220,113);
+  pagecontrol(2,L"STATIC",L"Submenu",0,710,198,452,20,0);
+  gensub=pagecontrol(2,L"COMBOBOX",L"",0x00210003,710,221,452,220,135);
+  pagecontrol(2,L"STATIC",L"Generative Text",0,236,255,926,20,0);
+  textedit=pagecontrol(2,L"EDIT",L"",0x00810080,236,279,926,34,109);
   SendMessageW(textedit,0xc5,120,0);
-  generatebtn=pagecontrol(2,L"BUTTON",L"Generate",0x10000,42,291,210,30,110);
-  pagecontrol(2,L"STATIC",L"Prompt tips",0,42,331,708,20,0);
-  pagecontrol(2,L"STATIC",L"• Use 3–4 clear keywords.\n• Name the object and its purpose.\n• Avoid specific landmarks.",0,42,353,340,66,0);
-  pagecontrol(2,L"STATIC",L"• Pick the matching menu and submenu.\n• Prefer simple, recognizable silhouettes.\n• Generate again to try another variation.",0,404,353,346,66,0);
-  pagecontrol(1,L"STATIC",L"Select the Main Menu template",0,42,123,343,20,0);
-  importmain=pagecontrol(1,L"COMBOBOX",L"",0x00210003,42,145,343,220,114);
-  pagecontrol(1,L"STATIC",L"Submenu",0,42,179,343,20,0);
-  importsub=pagecontrol(1,L"COMBOBOX",L"",0x00210003,42,200,343,220,136);
-  pagecontrol(1,L"STATIC",L"Image file (JPG, GIF or PNG)",0,404,123,346,20,0);
-  importedit=pagecontrol(1,L"EDIT",L"",0x00810080|0x800,404,145,254,26,115);
-  importbrowse=pagecontrol(1,L"BUTTON",L"Browse...",0x10000,662,145,88,26,116);
-  importload=pagecontrol(1,L"BUTTON",L"Import",0x10000,42,237,110,28,117);
-  importdelete=pagecontrol(1,L"BUTTON",L"Delete",0x10000,160,237,110,28,118);
-  importsample=pagecontrol(1,L"BUTTON",L"Trace image",0x10000,42,271,160,30,119);
+  generatebtn=pagecontrol(2,L"BUTTON",L"Generate",0x10000,236,322,230,36,110);
+  pagecontrol(2,L"STATIC",L"Prompt tips",0,236,377,926,22,0);
+  pagecontrol(2,L"STATIC",L"• Describe a simple, recognizable object.\n• Use 3–4 clear keywords and select the matching menu and submenu.\n• Avoid specific landmarks and tiny details. Generate again for another variation.",0,236,402,926,100,0);
+  pagecontrol(1,L"STATIC",L"Select the Main Menu template",0,236,198,445,20,0);
+  importmain=pagecontrol(1,L"COMBOBOX",L"",0x00210003,236,221,451,220,114);
+  pagecontrol(1,L"STATIC",L"Submenu",0,710,198,452,20,0);
+  importsub=pagecontrol(1,L"COMBOBOX",L"",0x00210003,710,221,452,220,136);
+  pagecontrol(1,L"STATIC",L"Image file (JPG, GIF or PNG)",0,236,254,680,20,0);
+  importedit=pagecontrol(1,L"EDIT",L"",0x00810080|0x800,236,278,650,30,115);
+  importbrowse=pagecontrol(1,L"BUTTON",L"Browse...",0x10000,893,278,130,30,116);
+  importload=pagecontrol(1,L"BUTTON",L"Import",0x10000,236,320,120,34,117);
+  importdelete=pagecontrol(1,L"BUTTON",L"Delete",0x10000,362,320,120,34,118);
+  importsample=pagecontrol(1,L"BUTTON",L"Trace image",0x10000,488,320,145,34,119);
   EnableWindow(importdelete,0);EnableWindow(importsample,0);
-  colorCheck=pagecontrol(1,L"BUTTON",L"Keep imported colours",0x10000|3,42,308,250,24,126);
-  pagecontrol(1,L"STATIC",L"Original",1,438,293,88,20,0);
-  pagecontrol(1,L"STATIC",L"Import tips",0,42,341,708,20,0);
- pagecontrol(1,L"STATIC",L"• Browse for a JPG, GIF or PNG.\n• Import, then select Trace image.\n• Review the main preview.",0,42,363,230,64,0);
- pagecontrol(1,L"STATIC",L"• Use a simple silhouette.\n• Prefer a transparent background.\n• Strong contrast works best.",0,280,363,235,64,0);
- pagecontrol(1,L"STATIC",L"• Photos may trace poorly.\n• Fine details can disappear.\n• Try Keep imported colours for photos.",0,522,363,234,64,0);
+  colorCheck=pagecontrol(1,L"BUTTON",L"Keep imported colours",0x10000|3,236,361,310,26,126);
+  pagecontrol(1,L"STATIC",L"Original",1,727,316,125,20,0);
+  pagecontrol(1,L"STATIC",L"Processed",1,904,316,125,20,0);
+  pagecontrol(1,L"STATIC",L"Import tips",0,236,402,460,20,0);
+  pagecontrol(1,L"STATIC",L"• Prefer a simple silhouette.\n• Use a transparent background.\n• High contrast helps tracing.",0,236,426,455,90,0);
   for(int j=1;j<3;j++)for(int i=0;i<pageCounts[j];i++)ShowWindow(pages[j][i],0);
-  control(L"BUTTON",L"Refresh preview",0x10000,588,444,180,32,104);
-  savebtn=control(L"BUTTON",L"Save PNG",0x10000,588,486,180,32,105);
-  control(L"BUTTON",L"Open Output Folder",0x10000,588,528,180,32,106);
+  control(L"BUTTON",L"Refresh preview",0x10000,941,579,224,42,104);
+  savebtn=control(L"BUTTON",L"Save PNG",0x10000,941,630,224,42,105);
+  control(L"BUTTON",L"Open Output Folder",0x10000,941,681,224,42,106);
   const W*labels[]={L"Disabled",L"Normal",L"Active",L"Highlighted"};
-  for(int i=0;i<4;i++)control(L"STATIC",labels[i],1,24+132*i,580,132,24,0);
-  control(L"STATIC",L"",0x10,0,617,792,2,0);
-  statuswin=control(L"STATIC",L"Starting...",0,24,628,420,24,0);
-  previewbtn=control(L"STATIC",L"Ollama unavailable | v0.2.3, 18 Dec 2026",2,450,628,318,24,0);
+  for(int i=0;i<4;i++)control(L"STATIC",labels[i],1,234+172*i,742,172,18,0);
+  statuswin=control(L"STATIC",L"Starting...",0,24,794,650,22,0);
+  previewbtn=control(L"STATIC",L"",2,725,794,451,22,0);
   for(int i=0;i<COUNT(menus);i++){add(maincombo,menus[i].name);add(genmain,menus[i].name);add(importmain,menus[i].name);}
   setsel(maincombo,0);setsel(genmain,0);setsel(importmain,0);subs();initializing=0;generate();aicontrols();
-  logline("Application window initialized");status(L"Checking Ollama installation...");
+  logline("Application window initialized");
+  if(uiCapture){aiReady=installed=running=1;copy(ollamaVersion,L"UI test fixture",COUNT(ollamaVersion));setright();EnableWindow(tabbuttons[1],1);EnableWindow(tabbuttons[2],1);status(L"READY | UI test fixture");return 0;}
+  status(L"Checking Ollama installation...");
   probing=1;H t=CreateThread(0,0,startworker,0,0,0);if(t)CloseHandle(t);else {probing=0;status(L"Could not check Ollama.");}
   return 0;
  }
  if(msg==0x111&&!initializing){
+  if(((wp>>16)&65535)==0)checkclick((H)lp);
   int id=wp&65535,notify=(wp>>16)&65535;
   if(id>=120&&id<=122){
    switchpage(id-120);return 0;
@@ -634,10 +697,19 @@ static IP wndproc(H h,U msg,UP wp,IP lp){
   if(id==106){if(dirs(folder)){ShellExecuteW(h,L"open",folder,0,0,1);status(L"Opened output folder.");}else MessageBoxW(h,L"Cannot access the output folder.",L"Folder",0x10);}
   return 0;
  }
- if(msg==0x2b&&lp){DRAWITEM*d=(DRAWITEM*)lp;if(d->id>=120&&d->id<=122){drawtab(d);return 1;}
-  if(d->id>=400&&d->id<415){drawgrid(d);return 1;}}
- if(msg==0x138){SetBkColor((H)wp,0x00ffffff);return (IP)GetSysColorBrush(5);}
- if(msg==0x8007){sfsubmitted();return 0;}
+ if(msg==0x2b&&lp){DRAWITEM*d=(DRAWITEM*)lp;if(d->type==3){drawcombo(d);return 1;}if(checkslot(d->window)>=0){drawcheckbox(d);return 1;}if(d->id>=120&&d->id<=122){drawtab(d);return 1;}
+  if(d->id>=400&&d->id<415){drawgrid(d);return 1;}
+  W label[160];GetWindowTextW(d->window,label,160);themedbutton(d,label,0);return 1;}
+ if(msg==0x138||msg==0x135){SetBkMode((H)wp,1);SetTextColor((H)wp,TC_TEXT);return (IP)GetStockObject(5);}
+ if(msg==0x133){SetTextColor((H)wp,TC_TEXT);SetBkColor((H)wp,0x0040200a);return (IP)editBrush;}
+ if(msg==0x2c&&lp){((U*)lp)[4]=22*dpi/96;return 1;}
+ if(msg==0x2e0){changedpi(wp&65535,(RECT*)lp);return 0;}
+ if(msg==5){themelayout();return 0;}
+ if(msg==0x2e){ /* WM_GETMINMAXINFO */
+  typedef struct {int a[6],minx,miny,trackx,tracky;} MMI;
+  MMI*m=(MMI*)lp;m->trackx=1000*dpi/96;m->tracky=700*dpi/96;return 0;
+ }
+ 
  if(msg==0x8006){
   managing=0;probing=1;H t=CreateThread(0,0,startworker,0,0,0);
   if(t)CloseHandle(t);else probing=0;return 0;
@@ -675,17 +747,13 @@ static IP wndproc(H h,U msg,UP wp,IP lp){
  }
  if(msg==0x0f){
   PAINT p;H dc=BeginPaint(h,&p);
-  /* Clear the entire page before drawing it, including old import circles. */
-  fillcolor(dc,(RECT){24,114,768,430},0x00ffffff);
-  fillcolor(dc,(RECT){24,113,25,430},0x00b9b9b9);
-  fillcolor(dc,(RECT){767,113,768,430},0x00b9b9b9);
-  fillcolor(dc,(RECT){24,429,768,430},0x00b9b9b9);
+  themebackground(dc);
   BMI bi={0};bi.size=40;bi.width=176;bi.height=-44;bi.planes=1;bi.bits=32;
-  StretchDIBits(dc,24,444,528,132,0,0,176,44,ready?preview:checker,&bi,0,0x00cc0020);
-  if(activeTab==1){drawcircle(dc,438,202,sourceThumb,imported);drawcircle(dc,590,202,sampleDisplay,sampled&&traceValid);}
+  StretchDIBits(dc,234,569,688,172,0,0,176,44,ready?preview:checker,&bi,0,0x00cc0020);
+  if(activeTab==1){drawcircle(dc,742,345,sourceThumb,imported);drawcircle(dc,919,345,sampleDisplay,sampled&&traceValid);}
   EndPaint(h,&p);return 0;
  }
- if(msg==0x10){if(starting||busy||probing||managing){status(L"Please wait for the current operation.");return 0;}logline("Application closing");stopai();persist();return DefWindowProcW(h,msg,wp,lp);}
+ if(msg==0x10){if(starting||busy||probing||managing){status(L"Please wait for the current operation.");return 0;}logline("Application closing");if(!uiCapture){stopai();persist();}return DefWindowProcW(h,msg,wp,lp);}
  if(msg==2){PostQuitMessage(0);return 0;}
  return DefWindowProcW(h,msg,wp,lp);
 }
@@ -693,23 +761,27 @@ typedef struct {U size,classes;} ICC;
 extern int InitCommonControlsEx(const ICC*);
 void entry(void){
 
+ const W*cmd=GetCommandLineW();const W*flag=L"--ui-capture";
+ for(int i=0;cmd[i];i++){int j=0;while(flag[j]&&cmd[i+j]==flag[j])j++;if(!flag[j])uiCapture=1;}
+ SetProcessDpiAwarenessContext((H)(IP)-4);dpi=GetDpiForSystem();if(dpi<96)dpi=96;
+ clientW=1200*dpi/96;clientH=820*dpi/96;
+ themeBrush=CreateSolidBrush(0x002b1506);editBrush=CreateSolidBrush(0x0040200a);
  GPSTART gp={1,0,0,0};GdiplusStartup(&gpToken,&gp,0);
- CoInitializeEx(0,2);inst=GetModuleHandleW(0);settings();if(logEnabled){prunelog();logline("SC4 Icon Studio v0.2.3 starting");}
+ CoInitializeEx(0,2);inst=GetModuleHandleW(0);settings();if(logEnabled){prunelog();logline("SC4 Icon Studio v0.3.0 starting");}
  appicon=LoadImageW(inst,(const W*)(UP)1,1,48,48,0);
- tabfont=CreateFontW(-15,0,0,0,700,0,0,0,1,0,0,5,0,L"Segoe UI");
- linkfont=CreateFontW(-12,0,0,0,400,0,1,0,1,0,0,5,0,L"Segoe UI");
- titlefont=CreateFontW(-30,0,0,0,700,0,0,0,1,0,0,5,0,L"Segoe UI");
- WC wc={0};wc.style=3;wc.proc=dialogproc;wc.inst=inst;wc.icon=LoadIconW(inst,(const W*)(UP)1);wc.cursor=LoadCursorW(0,(const W*)(UP)32512);wc.brush=(H)6;wc.name=L"SC4IconStudioDialog";
+ makefonts();
+ WC wc={0};wc.style=3;wc.proc=dialogproc;wc.inst=inst;wc.icon=LoadIconW(inst,(const W*)(UP)1);wc.cursor=LoadCursorW(0,(const W*)(UP)32512);wc.brush=themeBrush;wc.name=L"SC4IconStudioDialog";
  if(!RegisterClassW(&wc))ExitProcess(1);
  wc.proc=wndproc;wc.name=L"SC4IconStudioWindow";if(!RegisterClassW(&wc))ExitProcess(1);
  H menu=CreateMenu(),file=CreatePopupMenu(),help=CreatePopupMenu();
  AppendMenuW(file,0,201,L"Settings");AppendMenuW(file,0x800,0,0);AppendMenuW(file,0,202,L"Exit");
  AppendMenuW(help,0,205,L"Support");AppendMenuW(help,0,206,L"Submit a Problem");AppendMenuW(help,0x800,0,0);AppendMenuW(help,0,203,L"About");AppendMenuW(help,1,204,L"Check for Update");
  AppendMenuW(menu,0x10,(UP)file,L"File");AppendMenuW(menu,0x10,(UP)help,L"Help");
- U style=0x00ca0000u|0x02000000u;RECT r={0,0,792,660};AdjustWindowRectEx(&r,style,1,0);
+ U style=0x00cf0000u|0x02000000u;RECT r={0,0,clientW,clientH};AdjustWindowRectEx(&r,style,1,0);
  int w=r.r-r.l,h=r.b-r.t;
+ if(w>GetSystemMetrics(0)*96/100)w=GetSystemMetrics(0)*96/100;if(h>GetSystemMetrics(1)*92/100)h=GetSystemMetrics(1)*92/100;
  H win=CreateWindowExW(0,wc.name,L"SC4 Icon Studio",style,(GetSystemMetrics(0)-w)/2,(GetSystemMetrics(1)-h)/2,w,h,0,menu,inst,0);
  if(!win)ExitProcess(2);ShowWindow(win,1);UpdateWindow(win);
  MSG msg;while(GetMessageW(&msg,0,0,0)>0){H target=eggwin?eggwin:dialogwin?dialogwin:win;if(!IsDialogMessageW(target,&msg)){TranslateMessage(&msg);DispatchMessageW(&msg);}}
- if(linkfont)DeleteObject(linkfont);if(tabfont)DeleteObject(tabfont);if(titlefont)DeleteObject(titlefont);if(gpToken)GdiplusShutdown(gpToken);CoUninitialize();ExitProcess(0);
+ if(symbolfont)DeleteObject(symbolfont);if(bodyfont)DeleteObject(bodyfont);if(themeBrush)DeleteObject(themeBrush);if(editBrush)DeleteObject(editBrush);if(linkfont)DeleteObject(linkfont);if(tabfont)DeleteObject(tabfont);if(titlefont)DeleteObject(titlefont);if(gpToken)GdiplusShutdown(gpToken);CoUninitialize();ExitProcess(0);
 }

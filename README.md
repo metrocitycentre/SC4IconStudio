@@ -1,6 +1,6 @@
 # SC4 Icon Studio
 
-A lightweight Windows desktop tool for creating SimCity 4 menu icons in the Maxis-inspired four-state style. Developed by Metro City Centre, using Panda's Circle Template as the visual reference.
+A lightweight Windows desktop tool with the Metropolitan Theme for creating SimCity 4 menu icons in the Maxis-inspired four-state style. Developed by Metro City Centre, using Panda's Circle Template as the visual reference.
 
 ## Get started
 
@@ -9,6 +9,10 @@ A lightweight Windows desktop tool for creating SimCity 4 menu icons in the Maxi
 3. Choose a built-in icon, import an image, or generate an icon using local Ollama. Preview the four states and select **Save PNG**.
 
 Ollama must be running with llama3.2:3b loaded before the Generate and Import tabs become available. Install it through **File → Settings**, then pull `llama3.2:3b` in PowerShell if needed. Built-in icons work without Ollama.
+
+## Metropolitan Theme
+
+The native Win32 interface uses custom-painted controls and original, reproducible skyline artwork. The library shows up to 15 icons per page. The Main Menu and Submenu remain available to select the palette when showing all types.
 
 ## Documentation
 
@@ -23,7 +27,7 @@ The [documentation index](docs/index.md) is the starting point for future Metro 
 
 ## Support
 
-Use **Help → Submit a Problem** to review a report. Submit directly with a scoped GitHub token that has Issues write permission, or open the browser and paste the report. Tokens are held in memory for one request. Attach optional screenshots manually.
+Use **Report a Problem** to review issue details, optional diagnostics and a screenshot. The wizard currently saves a local text report. No reporting backend is connected and no credentials are requested.
 
 ## License
 

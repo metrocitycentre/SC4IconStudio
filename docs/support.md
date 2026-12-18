@@ -1,11 +1,13 @@
-# Support
+# Reporting a problem
 
-Use Help → Submit a Problem to prepare a report. Enter a title and reproduction steps, including expected and actual results. Display name and GitHub and Simtropolis usernames are optional. System details, recent logs and screenshots can be included.
+Open **Report a Problem** from the sidebar or Help menu.
 
-Review and edit the report before submitting. To submit directly, enter a GitHub fine-grained personal access token with access to this repository and **Issues: write** permission. The token is masked, held in memory for the request and cleared afterward. It is never saved to settings or logged. Use a short-lived, narrowly scoped token. GitHub will attribute the issue to the token owner.
+1. Enter the issue type, severity, title, description and email. Add steps, expected and actual results, and optional usernames as useful.
+2. Review the system diagnostics and recent log. Choose whether to include them. Capture the application or browse for an image if desired.
+3. Review the report, acknowledge the privacy notice and select **Send Report**.
 
-Alternatively, select Open in browser. The report is copied to the clipboard for pasting into GitHub's issue form. Sign in and submit there. Attach any captured screenshot manually from the app folder. Review all diagnostics for private information first.
+The current UI phase saves a text report to a location you choose. It does not transmit data. Screenshots are stored separately and must be included manually. Review logs and images for personal information before sharing.
 
-If a submission times out, check the repository for an existing issue before retrying. Private repositories require access. Email verification and anonymous submissions require a separately operated backend and are not enabled in this build.
+## Future service integration
 
-[GitHub issue API documentation](https://docs.github.com/en/rest/issues/issues)
+The local delivery function is the integration point for a future validated endpoint. A production service can use Cloudflare Turnstile, email verification and a server-side GitHub integration. The application contains no GitHub token or production reporting endpoint.

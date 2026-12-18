@@ -14,7 +14,7 @@ static int starting,installed,running,hasModel;
 static W ollamaVersion[64]=L"Ollama unavailable";
 static U lastHttp;
 static int httprequest(const W *verb,const W *path,const char *data,int timeout,char *out,int cap){
- H s=WinHttpOpen(L"SC4 Icon Studio/0.2.2",1,0,0,0),c=0,r=0;int ok=0;lastHttp=0;
+ H s=WinHttpOpen(L"SC4 Icon Studio/0.3.0",1,0,0,0),c=0,r=0;int ok=0;lastHttp=0;
  if(!s)return 0;
  WinHttpSetTimeouts(s,timeout,timeout,timeout,timeout);
  c=WinHttpConnect(s,L"127.0.0.1",11434,0);if(!c)goto done;

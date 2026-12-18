@@ -18,3 +18,22 @@ jobs:
         with:
           name: SC4-Icon-Studio-Windows-x64
           path: app/SC4 Icon Studio.exe
+
+  windows-ui:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: SC4-Icon-Studio-Windows-x64
+          path: app
+      - name: Capture native Windows UI
+        shell: pwsh
+        run: ./tests/capture-ui.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Metropolitan-UI-screenshots
+          path: ui-screenshots
+          if-no-files-found: warn

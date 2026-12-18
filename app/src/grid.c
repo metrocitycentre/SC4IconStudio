@@ -28,6 +28,7 @@ static void refreshgrid(int reset){
  EnableWindow(gridPrev,gridPage>0);EnableWindow(gridNext,gridPage+1<pages);
  for(int i=0;i<15;i++){
   int show=activeTab==0&&gridPage*15+i<gridN;
+  themetip(i,show?visibleIds[gridMatches[gridPage*15+i]]:-1);
   ShowWindow(gridButtons[i],show?5:0);InvalidateRect(gridButtons[i],0,1);
  }
 }
@@ -39,11 +40,7 @@ static void selectgrid(int slot){
 static void drawgrid(const DRAWITEM*d){
  int slot=(int)d->id-400,n=gridPage*15+slot;
  H dc=d->dc;RECT r=d->rect;int selected=n<gridN&&gridMatches[n]==sel(iconcombo);
- fillcolor(dc,r,selected?0x00f2e4d4:0x00ffffff);
- RECT e={r.l,r.t,r.r,r.t+1};fillcolor(dc,e,selected?0x00824f2b:0x00d6d6d6);
- e=(RECT){r.l,r.b-1,r.r,r.b};fillcolor(dc,e,selected?0x00824f2b:0x00d6d6d6);
- e=(RECT){r.l,r.t,r.l+1,r.b};fillcolor(dc,e,selected?0x00824f2b:0x00d6d6d6);
- e=(RECT){r.r-1,r.t,r.r,r.b};fillcolor(dc,e,selected?0x00824f2b:0x00d6d6d6);
+ themedbutton(d,L"",selected);
  if(n>=gridN)return;
  int id=visibleIds[gridMatches[n]],m=sel(maincombo);if(m<0||m>=COUNT(menus))m=0;
  const unsigned char*ring=menuring(m,sel(subcombo));static unsigned char thumb[44*44*4];
@@ -57,7 +54,7 @@ static void drawgrid(const DRAWITEM*d){
   thumb[p+2]=(c[0]*a+bg*(255-a))/255;thumb[p+3]=255;
  }
  BMI bi={0};bi.size=40;bi.width=44;bi.height=-44;bi.planes=1;bi.bits=32;
- StretchDIBits(dc,r.l+3,r.t+4,34,34,0,0,44,44,thumb,&bi,0,0x00cc0020);
- W name[80];ascii(name,conceptNames[id],80);RECT text={r.l+40,r.t+2,r.r-4,r.b-2};
- SetBkMode(dc,1);SetTextColor(dc,0x00202020);DrawTextW(dc,name,-1,&text,0x8824);
+ StretchDIBits(dc,r.l+5,r.t+5,42,42,0,0,44,44,thumb,&bi,0,0x00cc0020);
+ W name[80];ascii(name,conceptNames[id],80);RECT text={r.l+51,r.t+2,r.r-4,r.b-2};
+ SetBkMode(dc,1);SetTextColor(dc,TC_TEXT);DrawTextW(dc,name,-1,&text,0x8824);
 }

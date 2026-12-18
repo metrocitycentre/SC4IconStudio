@@ -27,3 +27,10 @@ The executable is written to `app/SC4 Icon Studio.exe`. The build extracts named
 - `assets/` contains embedded photo and wordmark resources.
 
 Test the executable on Windows 11 with and without Ollama before release. The build is unsigned. Public signing and release publishing remain separate steps.
+
+
+## Metropolitan Theme
+
+The application retains its freestanding Win32 C architecture. `app/src/theme.c` contains shared painting, tooltips and layout support. `work/metropolitan-art.py` generates the original bundled skyline artwork and background. Run `sh work/build.sh` with Python, Pillow, GCC and GNU binutils.
+
+On an interactive Windows 11 desktop, run `./tests/capture-ui.ps1` to capture the three tabs, Settings, About and each report stage. The `--ui-capture` flag uses a test-only Ollama readiness fixture and avoids starting or stopping a local service. Review screenshots on Windows at 100% and high DPI before release.
