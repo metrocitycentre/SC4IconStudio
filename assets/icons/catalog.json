@@ -1,0 +1,487 @@
+{
+  "names": [
+    "Ferris wheel",
+    "Space shuttle",
+    "Tree",
+    "Park trees",
+    "House",
+    "Office building",
+    "Shop",
+    "Apartment tower",
+    "Factory",
+    "Warehouse",
+    "Car",
+    "Parking",
+    "Airplane",
+    "Runway",
+    "Train",
+    "Bus",
+    "Ship",
+    "Anchor",
+    "Sailboat",
+    "Road",
+    "Rail tracks",
+    "Bridge",
+    "Traffic light",
+    "Truck",
+    "Power",
+    "Wind turbine",
+    "Solar panels",
+    "Water drop",
+    "Recycling",
+    "Fuel station",
+    "Radio tower",
+    "Tree leaf",
+    "Mountain",
+    "Fountain",
+    "Golf",
+    "Bench",
+    "Playground",
+    "Stadium",
+    "Sports ball",
+    "Library book",
+    "Museum",
+    "School",
+    "Hospital",
+    "Medical cross",
+    "Police shield",
+    "Fire flame",
+    "Courthouse",
+    "Monument",
+    "Landmark star",
+    "Camera",
+    "Music",
+    "Waste bin",
+    "Church",
+    "Stadium lights",
+    "Hospital building",
+    "Lighthouse",
+    "Movie camera",
+    "Fire station",
+    "Bus depot",
+    "Radar dish",
+    "Construction crane",
+    "Excavator",
+    "Solar house",
+    "Suspension bridge",
+    "Clock",
+    "Science microscope",
+    "Graduation cap",
+    "Theatre masks",
+    "Restaurant",
+    "Coffee shop",
+    "Hotel bed",
+    "Cinema",
+    "News camera",
+    "Post office",
+    "Telephone",
+    "Broadcast antenna",
+    "Clock tower",
+    "Greenhouse",
+    "Windmill",
+    "Botanical leaf",
+    "Fire hydrant",
+    "Water tower",
+    "Dam",
+    "Airport control tower",
+    "Electric train",
+    "Cargo ship",
+    "Delivery truck",
+    "Shipping container",
+    "Taxi",
+    "Bicycle",
+    "Accessible access",
+    "Snowflake",
+    "Sun",
+    "Moon",
+    "Cloud",
+    "Agriculture wheat",
+    "Market stall",
+    "Hospital bed",
+    "Server rack",
+    "Fire aircraft",
+    "Civic hall",
+    "Electric car",
+    "Electric bus",
+    "Electric train station",
+    "Electric aircraft",
+    "Solar office",
+    "Solar park",
+    "Wind farm",
+    "Water treatment",
+    "Water utility",
+    "Fire department",
+    "Police station",
+    "Police helicopter base",
+    "Medical school",
+    "Medical research",
+    "Library building",
+    "Music venue",
+    "Outdoor cinema",
+    "Museum grounds",
+    "Airport parking",
+    "Rail parking",
+    "Bicycle parking",
+    "Accessible parking",
+    "Ferry terminal",
+    "Cargo airport",
+    "Freight rail",
+    "Recycling truck",
+    "Recycling centre",
+    "Wastewater plant",
+    "Fossil power plant",
+    "Nuclear power plant",
+    "Television studio",
+    "Radio station",
+    "Public garden",
+    "Golf clubhouse",
+    "Sports centre",
+    "Playground park",
+    "School bus",
+    "Food market",
+    "Rail bridge",
+    "Airport terminal",
+    "Emergency hospital",
+    "Harbour park",
+    "Park path",
+    "Pond and reeds",
+    "Street lamp",
+    "Picnic table",
+    "Tennis court",
+    "Basketball",
+    "Soccer ball",
+    "Power pylon",
+    "Park arch",
+    "Kiosk",
+    "Monument statue",
+    "Waterfront park",
+    "Dog park",
+    "Botanical garden",
+    "Rose garden",
+    "Nature trail",
+    "Forest reserve",
+    "Children play area",
+    "Water playground",
+    "Splash pad",
+    "Formal plaza",
+    "Memorial plaza",
+    "Park lighting",
+    "Pedestrian path",
+    "Cycle path",
+    "Roundabout planting",
+    "Baseball grounds",
+    "Soccer grounds",
+    "Tennis grounds",
+    "Basketball court",
+    "Aquatic centre",
+    "Skate park",
+    "Amusement arcade",
+    "Water park",
+    "Fairground lights",
+    "Airport terminal lights",
+    "Airport cargo terminal",
+    "Airport hotel",
+    "Airport radar",
+    "Space launch pad",
+    "Helipad",
+    "Air museum",
+    "Ferry harbour",
+    "Marina services",
+    "Container terminal",
+    "Canal lock",
+    "Seawall",
+    "Freight depot",
+    "Bus interchange",
+    "Tram stop",
+    "Cycle parking",
+    "Park and ride",
+    "Road lighting",
+    "Road maintenance",
+    "Rail crossing",
+    "Geothermal power",
+    "Hydroelectric station",
+    "Power substation",
+    "Battery storage",
+    "Water pumping station",
+    "Sewage works",
+    "Desalination plant",
+    "Waste collection",
+    "Landfill",
+    "Community centre",
+    "Art gallery",
+    "Performing arts centre",
+    "Convention centre",
+    "Sports arena",
+    "University campus",
+    "Public library",
+    "Science museum",
+    "Research hospital",
+    "Emergency clinic",
+    "Fire lookout",
+    "Police headquarters",
+    "City hall",
+    "Heritage landmark",
+    "Television studio lot",
+    "Broadcast tower site",
+    "Agricultural farm",
+    "Farm greenhouse",
+    "Commercial tower",
+    "Apartment parking",
+    "Industrial warehouse",
+    "Waterfront restaurant",
+    "Electric charging",
+    "Snow depot",
+    "Solar transit stop",
+    "Public transport hub",
+    "Accessible station"
+  ],
+  "menus": [
+    {
+      "name": "Landscape",
+      "ring": 0,
+      "submenus": [
+        {
+          "name": "Terrain",
+          "icons": [
+            32,
+            143,
+            82,
+            144
+          ]
+        },
+        {
+          "name": "Flora",
+          "icons": [
+            2,
+            3,
+            79,
+            156,
+            159
+          ]
+        },
+        {
+          "name": "Fauna",
+          "icons": [
+            155,
+            31,
+            158
+          ]
+        },
+        {
+          "name": "Custom",
+          "icons": [
+            3,
+            33,
+            133,
+            142
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Zoning",
+      "ring": 1,
+      "submenus": [
+        {
+          "name": "Residential",
+          "icons": [
+            4,
+            7,
+            62
+          ]
+        },
+        {
+          "name": "Commercial",
+          "icons": [
+            5,
+            6,
+            225,
+            96
+          ]
+        },
+        {
+          "name": "Industrial",
+          "icons": [
+            8,
+            9,
+            227
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Transportation",
+      "ring": 2,
+      "submenus": [
+        {
+          "name": "Roads",
+          "icons": [
+            19,
+            10,
+            22,
+            196,
+            21
+          ]
+        },
+        {
+          "name": "Highways and Ramps",
+          "icons": [
+            19,
+            10,
+            21,
+            22,
+            196
+          ]
+        },
+        {
+          "name": "Rails and Depots",
+          "icons": [
+            14,
+            84,
+            20,
+            125,
+            139
+          ]
+        },
+        {
+          "name": "Miscellaneous Transport",
+          "icons": [
+            15,
+            88,
+            89,
+            232,
+            1,
+            182
+          ]
+        },
+        {
+          "name": "Airport",
+          "icons": [
+            140,
+            12,
+            13,
+            83,
+            181
+          ]
+        },
+        {
+          "name": "Water Transport",
+          "icons": [
+            16,
+            85,
+            123,
+            18,
+            186
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Utilities",
+      "ring": 3,
+      "submenus": [
+        {
+          "name": "Power Systems",
+          "icons": [
+            24,
+            150,
+            26,
+            25,
+            130
+          ]
+        },
+        {
+          "name": "Water Systems",
+          "icons": [
+            27,
+            81,
+            202,
+            82,
+            108
+          ]
+        },
+        {
+          "name": "Sanitation Systems",
+          "icons": [
+            51,
+            28,
+            205,
+            206,
+            128
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Civic",
+      "ring": 4,
+      "submenus": [
+        {
+          "name": "Police",
+          "icons": [
+            44,
+            111,
+            218,
+            112
+          ]
+        },
+        {
+          "name": "Fire",
+          "icons": [
+            57,
+            110,
+            80,
+            99
+          ]
+        },
+        {
+          "name": "Educational",
+          "icons": [
+            41,
+            66,
+            212,
+            213
+          ]
+        },
+        {
+          "name": "Hospitals and Clinics",
+          "icons": [
+            42,
+            216,
+            43,
+            215
+          ]
+        },
+        {
+          "name": "Landmarks",
+          "icons": [
+            47,
+            219,
+            40,
+            48,
+            225
+          ]
+        },
+        {
+          "name": "Rewards",
+          "icons": [
+            48,
+            153,
+            100,
+            220
+          ]
+        },
+        {
+          "name": "Parks",
+          "icons": [
+            0,
+            3,
+            36,
+            33,
+            135
+          ]
+        }
+      ]
+    }
+  ]
+}
