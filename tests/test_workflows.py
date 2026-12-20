@@ -10,7 +10,7 @@ from sc4studio.engine import render_sprite
 from sc4studio.reporting import attachment,valid_email,redact,ReportClient
 from sc4studio.services import Settings
 from sc4studio.drawing import drawing_sprite
-from sc4studio.ollama import Ollama
+from sc4studio.online import Generator,svg_sprite,Cache,validate_endpoint
 
 class WorkflowTests(unittest.TestCase):
     @classmethod
@@ -38,14 +38,23 @@ class WorkflowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             previous=os.environ.get('SC4_STUDIO_HOME');os.environ['SC4_STUDIO_HOME']=d
             try:
-                Settings(output=d,ai_enabled=False).save()
-                self.assertEqual(Settings.load().output,d);self.assertFalse(Settings.load().ai_enabled)
+                Settings(output=d,provider="custom",endpoint="https://example.com/generate").save()
+                self.assertEqual(Settings.load().output,d);self.assertEqual(Settings.load().provider,"custom")
             finally:
                 if previous is None:os.environ.pop('SC4_STUDIO_HOME',None)
                 else:os.environ['SC4_STUDIO_HOME']=previous
-    def test_ollama_unavailable(self):
-        from sc4studio.services import Task
-        task=Task(lambda t:None)
-        o=Ollama()
-        o.request=lambda *a,**k: (_ for _ in ()).throw(RuntimeError('offline'))
-        with self.assertRaises(RuntimeError):o.ensure('llama3.2:3b',task,start=False)
+    def test_svg_safety_and_cache(self):
+        svg=b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></svg>'
+        self.assertEqual(len(svg_sprite(svg)),3872)
+        for bad in (b'<!DOCTYPE svg><svg/>',b'<svg><script>bad</script></svg>',
+                    b'<svg><image href="https://example.com/x"/></svg>',
+                    b'<svg><path fill="red" d="M0 0"/></svg>'):
+            with self.assertRaises(ValueError):svg_sprite(bad)
+        with tempfile.TemporaryDirectory() as d:
+            cache=Cache(Path(d)/'cache.db');cache.put('test',svg,60)
+            self.assertEqual(cache.get('test'),svg)
+            cache.put('expired',b'x',-1);self.assertIsNone(cache.get('expired'))
+    def test_endpoint_validation(self):
+        for url in ('http://example.com','https://user:pass@example.com','https://example.com/?key=x'):
+            with self.assertRaises(ValueError):validate_endpoint(url)
+        self.assertEqual(validate_endpoint('http://127.0.0.1:8080/generate'),'http://127.0.0.1:8080/generate')

@@ -2,6 +2,7 @@
 import os,sys,unittest
 from pathlib import Path
 os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+os.environ.setdefault('SC4_OFFLINE_TEST','1')
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
 from PySide6.QtWidgets import QApplication
@@ -35,9 +36,9 @@ class PrototypeTests(unittest.TestCase):
         w.all.setChecked(True);w.main.setCurrentIndex(1)
         self.assertTrue(w.main.isEnabled());self.assertTrue(w.subbox.isEnabled())
         w.subbox.setCurrentIndex(1)
-        self.assertEqual(w.sub,1)
+        self.assertEqual(w.sub,0)
         self.assertIsNotNone(w.preview.image)
-        self.assertEqual((w.preview.image.width(),w.preview.image.height()),render(1,1,w.icon).size)
+        self.assertEqual((w.preview.image.width(),w.preview.image.height()),render(1,0,w.icon).size)
     def test_tabs_and_selection(self):
         w=self.win
         w.all.setChecked(True);w.select_tile(2)

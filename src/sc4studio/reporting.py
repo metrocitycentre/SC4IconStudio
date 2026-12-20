@@ -3,7 +3,7 @@ import base64, http.client, json, platform, re, sys
 from pathlib import Path
 from urllib.parse import urlsplit, quote
 from PySide6.QtCore import qVersion
-from .services import data_dir
+from .services import data_dir,log_directory
 
 MAX_FILE=5*1024*1024
 MAX_TOTAL=12*1024*1024
@@ -22,8 +22,8 @@ def diagnostics():
             'Architecture':platform.machine(),'Python':platform.python_version(),'Qt':qVersion()}
 
 def recent_logs():
-    try:return redact((data_dir()/'logs/studio.log').read_text(encoding='utf-8',errors='replace')[-16000:])
-    except OSError:return 'No application log is available.'
+    try:return redact((log_directory()/'studio.log').read_text(encoding='utf-8',errors='replace')[-16000:])
+    except (OSError,TypeError):return 'No application log is available.'
 
 def attachment(name,data):
     name=Path(name).name

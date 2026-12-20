@@ -110,7 +110,7 @@ class MetroCombo(QComboBox):
 class Backdrop(QWidget):
     """Paint the atmosphere and decorative art beneath live Qt controls."""
     def __init__(self,parent=None):
-        super().__init__(parent);self.banner=art("banner.png");self.side=art("sidebar.png")
+        super().__init__(parent);self.banner=art("banner-blended.png");self.side=art("sidebar.png")
         self.logo=QIcon(str(ASSETS/"theme/mcc-studio.ico"))
     def fit_art(self,p,pix,box):
         # Preserve the source aspect ratio even when the design canvas resizes.
@@ -130,15 +130,21 @@ class Backdrop(QWidget):
             glow=QRadialGradient(x,y,r);glow.setColorAt(0,QColor(*col));glow.setColorAt(1,QColor(col[0],col[1],col[2],0))
             p.fillRect(QRectF(x-r,y-r,r*2,r*2),glow)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform,True)
-        self.fit_art(p,self.banner,QRectF(685,-5,845,119))
+        p.save();p.setClipRect(QRectF(0,0,1536,114))
+        h=840*self.banner.height()/self.banner.width()
+        p.drawPixmap(QRectF(696,114-h,840,h),self.banner,QRectF(self.banner.rect()));p.restore()
         self.fit_art(p,self.side,QRectF(4,635,260,186))
         logo=art("mcc-studio-master.png")
         p.drawPixmap(QRectF(23,3,105,105),logo,QRectF(logo.rect()))
-        p.setPen(QPen(QColor(EDGE),1));p.drawLine(155,15,155,99)
+        p.setPen(QPen(QColor(EDGE),1));p.drawLine(145,15,145,99)
         p.drawLine(0,114,1536,114)
         for rect in [QRectF(277,180,1240,423),QRectF(277,613,1240,268)]:
             g=QLinearGradient(rect.topLeft(),rect.bottomLeft());g.setColorAt(0,QColor("#102D50"));g.setColorAt(.12,QColor(PANEL));g.setColorAt(1,QColor("#091D36"))
             p.setPen(QPen(QColor(EDGE),1.5));p.setBrush(g);p.drawRoundedRect(rect,13,13)
+        # The active tab opens into the panel below.
+        active=getattr(self,'active_page',0)
+        x=277+active*414
+        p.fillRect(QRectF(x+5,178,404,5),QColor(PANEL))
         p.setPen(QPen(QColor("#32618E"),1));p.drawLine(16,344,254,344)
         # Perspective lines converge above the footer and brighten at the horizon.
         p.save();p.setClipRect(QRectF(0,881,1536,41))
@@ -152,6 +158,6 @@ class Backdrop(QWidget):
         p.setPen(QPen(QColor(CYAN),1));p.drawLine(8,922,1528,922)
         p.setPen(QPen(QColor(EDGE),1));p.setBrush(QColor("#0A2040"))
         p.drawRoundedRect(QRectF(3,923,1530,29),7,7)
-        p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(GREEN));p.drawEllipse(QRectF(17,930,17,17))
+        p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(getattr(self.window(),"status_colour",GREEN)));p.drawEllipse(QRectF(17,930,17,17))
         p.setPen(QPen(QColor("#063323"),2));p.drawLine(21,938,24,941);p.drawLine(24,941,30,934)
         p.end()

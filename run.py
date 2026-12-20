@@ -11,6 +11,7 @@ def startup_error(kind,value,tb):
     except OSError:pass
     sys.__excepthook__(kind,value,tb)
 sys.excepthook=startup_error
+if '--capture' in sys.argv or '--smoke-test' in sys.argv:os.environ.setdefault('SC4_OFFLINE_TEST','1')
 sys.path.insert(0,str(Path(__file__).resolve().parent/'src'))
 from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QFont, QIcon
@@ -29,6 +30,8 @@ if '--smoke-test' in sys.argv:
     from sc4studio.tracing import trace_image
     from PIL import Image,ImageDraw
     image=Image.new('RGBA',(100,100));ImageDraw.Draw(image).rectangle((20,20,80,80),fill='white')
+    from sc4studio.online import svg_sprite,validate_endpoint
+    assert len(svg_sprite(b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></svg>'))==3872
     sprite,_=trace_image(image)
     assert len(sprite)==3872 and render(1,1,0).size==(176,44)
     assert len(CATALOG['names'])>=15 and win.current_image is not None

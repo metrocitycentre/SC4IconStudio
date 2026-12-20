@@ -1,4 +1,4 @@
-"""Metropolitan dialog prototypes. Reporting remains local and non-operational."""
+"""Metropolitan dialogs and reporting wizard."""
 import random
 from PySide6.QtCore import Qt, QRectF, QSize
 from PySide6.QtGui import QPainter, QColor, QIcon, QPixmap, QFont, QLinearGradient, QRadialGradient, QPen
@@ -19,10 +19,10 @@ class DialogBanner(QWidget):
         p.fillRect(self.rect(),g)
         glow=QRadialGradient(self.width()*.78, self.height(),self.width()*.45)
         glow.setColorAt(0,QColor(55,80,180,100));glow.setColorAt(1,QColor(55,80,180,0));p.fillRect(self.rect(),glow)
-        banner=art('banner.png');p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        w=min(self.width()*.45,self.height()*banner.width()/banner.height())
-        h=w*banner.height()/banner.width()
-        p.drawPixmap(QRectF(self.width()-w,self.height()-h,w,h),banner,QRectF(banner.rect()))
+        banner=art('banner-blended.png');p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        w=min(self.width()*.72,560);h=w*banner.height()/banner.width()
+        p.save();p.setClipRect(self.rect())
+        p.drawPixmap(QRectF(self.width()-w,self.height()-h,w,h),banner,QRectF(banner.rect()));p.restore()
         p.drawPixmap(17,14,76,76,QIcon(str(ICON)).pixmap(96,96))
         p.setPen(QColor(TEXT));p.setFont(QFont('Segoe UI',21,QFont.Weight.Bold))
         p.drawText(104,44,self.title)
@@ -75,48 +75,67 @@ class HiddenTrigger(QPushButton):
     def open_egg(self):EggWindow(self.window()).exec()
 
 def settings(parent):
-    import copy, subprocess, shutil, sys
-    from PySide6.QtWidgets import QFileDialog,QMessageBox
-    from .ollama import Ollama
+    import copy,sys
+    from PySide6.QtWidgets import QFileDialog,QMessageBox,QSpinBox
+    from .credentials import Credentials
+    from .services import log_directory
+    from .online import validate_endpoint
     d=MetroDialog(parent,'Settings','Configure SC4 Icon Studio')
-    d.resize(650,470);c=d.content
-    draft=copy.copy(parent.settings)
+    d.resize(680,620);c=d.content;draft=copy.copy(parent.settings)
     c.addWidget(label('PNG output folder'))
     row=QHBoxLayout();output=QLineEdit(draft.output);row.addWidget(output,1)
     def browse():
         folder=QFileDialog.getExistingDirectory(d,'Output folder',output.text())
         if folder:output.setText(folder)
     row.addWidget(button('Browse…',browse,'folder'));c.addLayout(row)
-    c.addWidget(label('Local AI'))
-    installed=Ollama.executable()
-    status=label(parent.ai_state if installed else 'Ollama is not installed or is not on PATH.',True);c.addWidget(status)
-    ai=QCheckBox('Enable Local AI');ai.setChecked(draft.ai_enabled);c.addWidget(ai)
-    model=QLineEdit(draft.model);model.setPlaceholderText('Ollama model name');c.addWidget(model)
-    def manage():
-        if sys.platform!='win32':
-            QMessageBox.information(d,'Ollama','Install or update Ollama using your system package manager.');return
-        if QMessageBox.question(d,'Ollama','Open PowerShell to install or update Ollama?')!=QMessageBox.StandardButton.Yes:return
-        command=("winget upgrade --id Ollama.Ollama --exact; "
-                 "$answer = Read-Host 'Reinstall Ollama? Type Y to confirm'; "
-                 "if ($answer -eq 'Y') { winget uninstall --id Ollama.Ollama --exact; winget install --id Ollama.Ollama --exact }; "
-                 "Read-Host 'Press Enter to close'") if installed else "winget install --id Ollama.Ollama --exact; Read-Host 'Press Enter to close'"
-        try:subprocess.Popen(['powershell.exe','-NoProfile','-Command',command],creationflags=subprocess.CREATE_NEW_CONSOLE)
-        except OSError as e:QMessageBox.warning(d,'Ollama',str(e))
-    c.addWidget(button('Reinstall / Update Ollama' if installed else 'Install Ollama',manage))
-    c.addWidget(label('Reporting service URL (optional)',True))
-    endpoint=QLineEdit(draft.report_endpoint);endpoint.setPlaceholderText('https://reports.example.com');c.addWidget(endpoint)
+    c.addWidget(label('Online AI'))
+    provider=QComboBox();provider.addItem('Pollinations','pollinations');provider.addItem('Custom API','custom')
+    provider.setCurrentIndex(max(0,provider.findData(draft.provider)));c.addWidget(provider)
+    mode=QComboBox();mode.addItem('Classic · no key · 45s/IP','classic');mode.addItem('Authenticated API','key')
+    mode.setCurrentIndex(max(0,mode.findData(draft.pollinations_mode)));c.addWidget(mode)
+    endpoint=QLineEdit(draft.endpoint);endpoint.setPlaceholderText('https://your-service.example/generate');c.addWidget(endpoint)
+    key=QLineEdit();key.setEchoMode(QLineEdit.EchoMode.Password);key.setPlaceholderText('Optional API key · stored in Windows Credential Manager')
+    def vault():
+        return Credentials(provider.currentData(),endpoint.text().strip())
+    def load_key():
+        key.clear()
+        try:key.setText(vault().read())
+        except OSError as e:QMessageBox.warning(d,'Credentials',str(e))
+    provider.currentIndexChanged.connect(load_key)
+    endpoint.textChanged.connect(lambda _:key.clear())
+    endpoint.editingFinished.connect(load_key)
+    load_key()
+    c.addWidget(key)
+    timeout=QSpinBox();timeout.setRange(15,300);timeout.setSuffix(' seconds');timeout.setValue(draft.timeout)
+    row=QHBoxLayout();row.addWidget(label('Generation timeout'));row.addWidget(timeout);c.addLayout(row)
+    status=label(parent.ai_state,True);c.addWidget(status)
+    def read_draft():
+        draft.provider=provider.currentData();draft.pollinations_mode=mode.currentData()
+        draft.endpoint=endpoint.text().strip();draft.timeout=timeout.value()
+        if draft.provider=='custom':validate_endpoint(draft.endpoint)
+        return draft
+    def sync():
+        mode.setVisible(provider.currentData()=='pollinations')
+        endpoint.setVisible(provider.currentData()=='custom')
+    provider.currentIndexChanged.connect(sync);sync()
+    def check():
+        try:cfg=copy.copy(read_draft())
+        except ValueError as e:status.setText(str(e));return
+        secret=key.text()
+        status.setText('Checking service…')
+        parent.task(lambda t:parent.generator.test(cfg,t,secret),lambda _:status.setText('Service reachable'),
+                    on_error=lambda msg:status.setText(msg))
+    c.addWidget(button('Test connection',check,'refresh'))
     log=QCheckBox('Enable Log');log.setChecked(draft.logging);c.addWidget(log)
+    c.addWidget(label('Log location: '+str(log_directory() or 'Unavailable'),True))
     c.addStretch();row=QHBoxLayout();row.addStretch()
     def save():
-        if not output.text().strip() or not model.text().strip():
-            QMessageBox.warning(d,'Settings','Enter an output folder and model name.');return
-        draft.output=output.text().strip();draft.model=model.text().strip()
-        if endpoint.text().strip():
-            from .reporting import ReportClient
-            try:ReportClient(endpoint.text().strip())
-            except ValueError as e:QMessageBox.warning(d,'Settings',str(e));return
-        draft.report_endpoint=endpoint.text().strip()
-        draft.logging=log.isChecked();draft.ai_enabled=ai.isChecked()
+        try:
+            read_draft()
+            if not output.text().strip():raise ValueError('Enter an output folder.')
+            vault().save(key.text())
+        except (ValueError,OSError) as e:QMessageBox.warning(d,'Settings',str(e));return
+        draft.output=output.text().strip();draft.logging=log.isChecked()
         if parent.apply_settings(draft):d.accept()
     row.addWidget(button('Save',save));row.addWidget(button('Cancel',d.reject));c.addLayout(row)
     return d

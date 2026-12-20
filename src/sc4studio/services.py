@@ -1,5 +1,5 @@
 """Configuration, diagnostics and cancellable background operations."""
-import json, logging, logging.handlers, os, socket, threading, time, sys
+import json, logging, logging.handlers, os, socket, threading, time, sys, traceback, platform
 from pathlib import Path
 from dataclasses import dataclass,asdict
 from PySide6.QtCore import QObject,Signal,QStandardPaths
@@ -12,8 +12,10 @@ def default_output():
 class Settings:
     output:str=''
     logging:bool=True
-    ai_enabled:bool=True
-    model:str='llama3.2:3b'
+    provider:str='pollinations'
+    pollinations_mode:str='classic'
+    endpoint:str=''
+    timeout:int=90
     report_endpoint:str=''
     def __post_init__(self):
         if not self.output:self.output=default_output()
@@ -28,17 +30,40 @@ class Settings:
         folder=data_dir();folder.mkdir(parents=True,exist_ok=True)
         tmp=folder/'settings.tmp';tmp.write_text(json.dumps(asdict(self),indent=2),encoding='utf-8')
         tmp.replace(folder/'settings.json')
+def log_directory():
+    """Prefer a portable Logs folder, falling back to user configuration."""
+    if os.environ.get('SC4_STUDIO_HOME'):
+        candidates=[data_dir()/'Logs']
+    else:
+        candidates=[Path(sys.argv[0]).resolve().parent/'Logs',data_dir()/'Logs']
+    for folder in candidates:
+        try:
+            folder.mkdir(parents=True,exist_ok=True)
+            with (folder/'studio.log').open('a',encoding='utf-8'):pass
+            return folder
+        except OSError:continue
+    return None
+
 def configure_logging(enabled):
-    log=logging.getLogger('sc4studio');log.setLevel(logging.INFO)
+    log=logging.getLogger('sc4studio');log.setLevel(logging.INFO);log.propagate=False
     for h in list(log.handlers):log.removeHandler(h);h.close()
     if enabled:
-        folder=data_dir()/'logs';folder.mkdir(parents=True,exist_ok=True)
-        for p in folder.glob('studio.log*'):
-            if p.is_file() and time.time()-p.stat().st_mtime>30*86400:p.unlink(missing_ok=True)
-        h=logging.handlers.TimedRotatingFileHandler(folder/'studio.log',when='midnight',backupCount=30,encoding='utf-8')
-        h.setFormatter(logging.Formatter('%(asctime)s %(levelname)s %(message)s'));log.addHandler(h)
+        folder=log_directory()
+        if folder:
+            for p in folder.glob('studio.log*'):
+                try:
+                    if p.is_file() and time.time()-p.stat().st_mtime>30*86400:p.unlink()
+                except OSError:pass
+            h=logging.handlers.TimedRotatingFileHandler(folder/'studio.log',when='midnight',backupCount=30,encoding='utf-8')
+            h.setFormatter(logging.Formatter('%(asctime)s %(levelname)s %(message)s'));log.addHandler(h)
+        else:log.addHandler(logging.NullHandler())
     else:log.addHandler(logging.NullHandler())
     return log
+
+def log_exception(log,exc):
+    # Trace locations only, never exception messages that may contain URLs or secrets.
+    frames=' > '.join(f'{Path(f.filename).name}:{f.lineno}:{f.name}' for f in traceback.extract_tb(exc.__traceback__))
+    log.warning('Operation failed type=%s stack=%s',type(exc).__name__,frames)
 class Cancelled(Exception):pass
 class Task(QObject):
     progress=Signal(str)
@@ -55,7 +80,7 @@ class Task(QObject):
             except Cancelled:pass
             except Exception as e:
                 if not self.stop.is_set():
-                    logging.getLogger('sc4studio').warning('Operation failed: %s',type(e).__name__)
+                    log_exception(logging.getLogger('sc4studio'),e)
                     self.failed.emit(str(e) or type(e).__name__)
             finally:self.ended.emit()
         self.thread=threading.Thread(target=run,daemon=True);self.thread.start()
@@ -64,7 +89,10 @@ class Task(QObject):
     def cancel(self):
         self.stop.set()
         if self.abort:
-            try:self.abort()
-            except OSError:pass
+            abort=self.abort
+            def close():
+                try:abort()
+                except OSError:pass
+            threading.Thread(target=close,daemon=True).start()
     def join(self):
         if self.thread:self.thread.join(timeout=2)

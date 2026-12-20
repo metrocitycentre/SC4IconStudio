@@ -1,4 +1,4 @@
-"""Pixel-compatible v0.3.0 four-state compositor for the visual prototype.
+"""Pixel-compatible v0.3.0 four-state compositor.
 
 The arrays are the original PSD-derived RGBA layers and two-byte sprite
 coverage/shadow pairs. Integer rounding deliberately follows the reference.
