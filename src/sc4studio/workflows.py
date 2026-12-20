@@ -216,5 +216,6 @@ class Workflows:
         for t in list(self.tasks):t.cancel()
         for t in list(self.tasks):t.join()
         self.log.info('Application closed')
+        configure_logging(False)
     def closeEvent(self,event):
         self.shutdown();super().closeEvent(event)
