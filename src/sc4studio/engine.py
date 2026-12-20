@@ -7,7 +7,10 @@ from functools import lru_cache
 from pathlib import Path
 import json
 from PIL import Image
+import sys
 ROOT = Path(__file__).resolve().parents[2]
+if (Path(sys.argv[0]).resolve().parent / "assets/icons").is_dir():
+    ROOT = Path(sys.argv[0]).resolve().parent
 ASSETS = ROOT / "assets"
 ICONS = ASSETS / "icons"
 CATALOG = json.loads((ICONS / "catalog.json").read_text())

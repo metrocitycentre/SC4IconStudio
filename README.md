@@ -1,60 +1,55 @@
-# SC4 Icon Studio — v0.4.0 visual prototype
+# SC4 Icon Studio 0.4.0
 
-Phase A audit and Phase B interactive PySide6 prototype. This is a separate Python project. The original C application is preserved in `app/` and `snapshot/` and is never loaded by the Python application.
+A portable PySide6 desktop application for creating four-state, Maxis-inspired SimCity 4 menu icons. Developed by The Regional Municipality of Metropolitan City Centre.
 
-## Run
+## Run locally
 
-Use standard 64-bit CPython 3.15 on Windows. From PowerShell in this folder run
+Use 64-bit CPython 3.15 with the standard GIL. In PowerShell, from the project directory:
 
 ```powershell
-py -3.15 --version
 py -3.15 -m venv .venv315
 .\.venv315\Scripts\python.exe -m pip install --upgrade pip
 .\.venv315\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt
 .\.venv315\Scripts\python.exe run.py
 ```
 
-The separate `.venv315` folder avoids reusing an environment created with another Python version. No activation or PowerShell execution-policy changes are needed. If `py` cannot find 3.15, run `py -0p` to list installed interpreters and use the full path to your 3.15 `python.exe` in the first two commands. Use the standard GIL-enabled build for the pinned Qt packages.
+If the launcher cannot find 3.15, use `py -0p` to locate your installed interpreter. On Linux or macOS use `python3.15 -m venv .venv315` and `.venv315/bin/python` in place of the Windows interpreter path.
 
-On Linux or macOS, run `python3.15 -m venv .venv315`, then `.venv315/bin/python -m pip install -r requirements.txt` and `.venv315/bin/python run.py`.
+## Workflows
 
-The dependencies are pinned in `requirements.txt`. This prototype uses PySide6 Essentials, which includes the Qt widgets, painting and SVG support it needs. The smaller package avoids installing unused Qt add-ons and WebEngine. If pip reports no matching distribution, check that Python is 64-bit and GIL-enabled, upgrade pip, and check availability of wheels for your platform. CPython 3.15.3 on Linux passed all 8 tests and rendered all seven interface captures with the pinned dependencies. Windows 11 has not yet been tested on 3.15.
+- **Choose an Icon** filters the bundled library by menu, submenu and search. Show All Icon Types preserves the selected palette. Each page holds 15 icons.
+- **Import an Icon** accepts PNG, JPG and GIF. Import, then trace the silhouette. Keep Imported Colours preserves sampled colours in the output.
+- **Generate an Icon** uses the local Ollama API and the model configured in Settings. Install Ollama and pull the model, for example `ollama pull llama3.2:3b`. Choose and Import work without Ollama.
+- **Save PNG** exports the actual four-state strip, 176 × 44 pixels, to the output folder in Settings. Existing files are kept.
 
-Choose a menu and submenu, select an icon, search, or use Show All Icon Types and page through the library. The four-state preview uses the actual reference compositor. The Import and Generate tabs and dialogs are visual prototypes. Import browsing can display an image. Trace, generation, saving, settings persistence, and reporting submission are not implemented yet.
+Settings and optional rotating logs live in the user's configuration directory. Settings can be isolated for testing with `SC4_STUDIO_HOME`. The hidden About trigger opens one of the six original images.
 
-## Verify
+## Test and build
 
 ```powershell
-.\.venv315\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v
+.\.venv315\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv315\Scripts\python.exe -m pip install -r requirements-build.txt
+.\packaging\build-windows.ps1
 ```
 
-Capture the visual prototype with `python run.py --capture screenshots`. For headless Linux, prefix the command with `QT_QPA_PLATFORM=offscreen`. Captures show Qt client areas at 1536 × 1024 for the main window. Windows native title bars are supplied by the OS.
+The standalone executable is placed in `build/run.dist/`. Keep the entire directory together. The Windows portable workflow builds and smoke-tests it on a Windows x64 runner and uploads a ZIP artifact. No Python installation is needed on the destination machine. Windows may display a SmartScreen warning for an unsigned executable.
 
-## Project map
+Use `python run.py --capture screenshots/final` for interface captures. On headless Linux set `QT_QPA_PLATFORM=offscreen`. Native title bars depend on the operating system.
 
-| Folder | Contents |
+## Reporting
+
+The report wizard supports optional diagnostics, log previews, screenshots and selected attachments. It never embeds a GitHub credential. Submission requires a configured reporting service, browser verification and email confirmation. See [reporting deployment](reporting-worker/README.md) for the local mock and deployment requirements. The service is not deployed by this project.
+
+## Project structure
+
+| Directory | Purpose |
 |---|---|
-| `src/sc4studio/` | Qt window, theme, dialog prototypes, and pixel compositor |
-| `assets/` | Extracted reference icon data, artwork, and six original Easter egg images |
-| `snapshot/` | Recoverable v0.3.0 source and asset snapshot |
-| `tests/` | Reference PNG fixtures and regression tests |
-| `tools/` | Asset extraction and reference fixture generation |
-| `docs/` | Source audit, compatibility notes, and next-phase plan |
-| `screenshots/` | Actual Qt prototype captures |
+| `src/sc4studio` | Qt interface, compositor, tracing, Ollama and reporting client |
+| `assets` | Bundled icon data, original photos and theme artwork |
+| `snapshot` | Preserved original application reference |
+| `reporting-worker` | Undeployed Cloudflare Worker and loopback mock |
+| `tests` | Reference, UI and workflow tests |
+| `screenshots/final` | Qt interface captures |
+| `packaging` | Windows standalone build instructions |
 
-## Approval gate
-
-Review the screenshots and run the prototype before Phase C. The production Windows executable and Nuitka package are planned for Phase E. No Windows executable is included in this phase.
-
-The decorative skyline is isolated from the supplied reference artwork. Editable skyline source art was not supplied. Please approve these decorative crops or provide preferred original artwork before the production visual pass.
-
-
-## Visual refinement
-
-The MCC chain-link Civic icon is in `assets/theme/mcc-studio-master.png` and `mcc-studio.ico`. Transparent PNGs are included at 16, 24, 32, 48, 64, 128 and 256 pixels. Regenerate with `python tools/make_app_icon.py`, or supply a different transparent badge with `--badge-image badge.png`.
-
-The icon is used by Qt for application windows. A future Windows standalone build should pass `--windows-icon-from-ico=assets/theme/mcc-studio.ico` to Nuitka. No executable is built in Phase B.
-
-Report stages are visual previews. Send Report remains disabled and no verification service is connected. The About wordmark retains its original artwork and its hidden trigger opens one of the six original photos.
-
-The legacy Win32 source and its build tools remain in `app/` and `work/` for reference. The Python entry point is `run.py`.
+The original source and authoritative artwork remain preserved. The Python application has no dependency on the legacy C executable.

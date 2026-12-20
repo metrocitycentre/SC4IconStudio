@@ -1,0 +1,61 @@
+name: Windows portable
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.15'
+          architecture: x64
+          allow-prereleases: true
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --only-binary=:all: -r requirements.txt
+          python -m pip install nuitka==4.4.4 ordered-set zstandard
+      - name: Run tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+          SC4_STUDIO_HOME: ${{ runner.temp }}/sc4-test
+        run: python -m unittest discover -s tests -v
+      - name: Build standalone
+        env:
+          PYTHONPATH: src
+        run: >-
+          python -m nuitka --standalone --enable-plugin=pyside6
+          --assume-yes-for-downloads --windows-console-mode=disable
+          --windows-icon-from-ico=assets/theme/mcc-studio.ico
+          --windows-company-name="The Regional Municipality of Metropolitan City Centre"
+          --windows-product-name="SC4 Icon Studio"
+          --windows-file-version=0.4.0.0 --windows-product-version=0.4.0.0
+          --output-filename="SC4 Icon Studio.exe"
+          --include-data-dir=assets/icons=assets/icons
+          --include-data-dir=assets/theme=assets/theme
+          --include-data-dir=assets/easter-egg=assets/easter-egg
+          --output-dir=build run.py
+      - name: Test standalone executable
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+          SC4_STUDIO_HOME: ${{ runner.temp }}/sc4-standalone-test
+        run: |
+          $result = Join-Path $env:RUNNER_TEMP 'smoke.json'
+          $process = Start-Process 'build/run.dist/SC4 Icon Studio.exe' -ArgumentList @('--smoke-test', $result) -Wait -PassThru
+          if ($process.ExitCode -ne 0 -or !(Test-Path $result)) { throw 'Standalone smoke test failed' }
+          Get-Content $result
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path 'build/run.dist/*' -DestinationPath 'SC4IconStudio-v0.4.0-Windows-x64.zip'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SC4IconStudio-v0.4.0-Windows-x64
+          path: SC4IconStudio-v0.4.0-Windows-x64.zip
+          if-no-files-found: error

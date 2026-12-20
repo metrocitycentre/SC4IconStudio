@@ -20,9 +20,9 @@ class DialogBanner(QWidget):
         glow=QRadialGradient(self.width()*.78, self.height(),self.width()*.45)
         glow.setColorAt(0,QColor(55,80,180,100));glow.setColorAt(1,QColor(55,80,180,0));p.fillRect(self.rect(),glow)
         banner=art('banner.png');p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        w=min(self.width()*.40,self.height()*banner.width()/banner.height())
+        w=min(self.width()*.45,self.height()*banner.width()/banner.height())
         h=w*banner.height()/banner.width()
-        p.drawPixmap(QRectF(self.width()-w-12,self.height()-h,w,h),banner,QRectF(banner.rect()))
+        p.drawPixmap(QRectF(self.width()-w,self.height()-h,w,h),banner,QRectF(banner.rect()))
         p.drawPixmap(17,14,76,76,QIcon(str(ICON)).pixmap(96,96))
         p.setPen(QColor(TEXT));p.setFont(QFont('Segoe UI',21,QFont.Weight.Bold))
         p.drawText(104,44,self.title)
@@ -75,25 +75,62 @@ class HiddenTrigger(QPushButton):
     def open_egg(self):EggWindow(self.window()).exec()
 
 def settings(parent):
+    import copy, subprocess, shutil, sys
+    from PySide6.QtWidgets import QFileDialog,QMessageBox
+    from .ollama import Ollama
     d=MetroDialog(parent,'Settings','Configure SC4 Icon Studio')
-    d.resize(630,430);c=d.content
+    d.resize(650,470);c=d.content
+    draft=copy.copy(parent.settings)
     c.addWidget(label('PNG output folder'))
-    row=QHBoxLayout();row.addWidget(QLineEdit('SC4 Icon Studio/Icons'),1);row.addWidget(button('Browse…',glyph='folder'));c.addLayout(row)
-    c.addWidget(label('Local AI'));c.addWidget(label('Ollama status will appear in the functional build.',True))
-    c.addWidget(button('Reinstall / Update Ollama'));c.addWidget(QCheckBox('Enable Log'))
+    row=QHBoxLayout();output=QLineEdit(draft.output);row.addWidget(output,1)
+    def browse():
+        folder=QFileDialog.getExistingDirectory(d,'Output folder',output.text())
+        if folder:output.setText(folder)
+    row.addWidget(button('Browse…',browse,'folder'));c.addLayout(row)
+    c.addWidget(label('Local AI'))
+    installed=Ollama.executable()
+    status=label(parent.ai_state if installed else 'Ollama is not installed or is not on PATH.',True);c.addWidget(status)
+    ai=QCheckBox('Enable Local AI');ai.setChecked(draft.ai_enabled);c.addWidget(ai)
+    model=QLineEdit(draft.model);model.setPlaceholderText('Ollama model name');c.addWidget(model)
+    def manage():
+        if sys.platform!='win32':
+            QMessageBox.information(d,'Ollama','Install or update Ollama using your system package manager.');return
+        if QMessageBox.question(d,'Ollama','Open PowerShell to install or update Ollama?')!=QMessageBox.StandardButton.Yes:return
+        command=("winget upgrade --id Ollama.Ollama --exact; "
+                 "$answer = Read-Host 'Reinstall Ollama? Type Y to confirm'; "
+                 "if ($answer -eq 'Y') { winget uninstall --id Ollama.Ollama --exact; winget install --id Ollama.Ollama --exact }; "
+                 "Read-Host 'Press Enter to close'") if installed else "winget install --id Ollama.Ollama --exact; Read-Host 'Press Enter to close'"
+        try:subprocess.Popen(['powershell.exe','-NoProfile','-Command',command],creationflags=subprocess.CREATE_NEW_CONSOLE)
+        except OSError as e:QMessageBox.warning(d,'Ollama',str(e))
+    c.addWidget(button('Reinstall / Update Ollama' if installed else 'Install Ollama',manage))
+    c.addWidget(label('Reporting service URL (optional)',True))
+    endpoint=QLineEdit(draft.report_endpoint);endpoint.setPlaceholderText('https://reports.example.com');c.addWidget(endpoint)
+    log=QCheckBox('Enable Log');log.setChecked(draft.logging);c.addWidget(log)
     c.addStretch();row=QHBoxLayout();row.addStretch()
-    save=button('Save');save.setEnabled(False);row.addWidget(save);row.addWidget(button('Cancel',d.reject));c.addLayout(row)
+    def save():
+        if not output.text().strip() or not model.text().strip():
+            QMessageBox.warning(d,'Settings','Enter an output folder and model name.');return
+        draft.output=output.text().strip();draft.model=model.text().strip()
+        if endpoint.text().strip():
+            from .reporting import ReportClient
+            try:ReportClient(endpoint.text().strip())
+            except ValueError as e:QMessageBox.warning(d,'Settings',str(e));return
+        draft.report_endpoint=endpoint.text().strip()
+        draft.logging=log.isChecked();draft.ai_enabled=ai.isChecked()
+        if parent.apply_settings(draft):d.accept()
+    row.addWidget(button('Save',save));row.addWidget(button('Cancel',d.reject));c.addLayout(row)
     return d
 
 def about(parent):
-    d=MetroDialog(parent,'About SC4 Icon Studio','Application information')
+    d=MetroDialog(parent,'About SC4 Icon Studio','')
     d.resize(570,405);c=d.content
-    c.addWidget(label('SC4 Icon Studio  ·  v0.4.0 prototype  ·  19 Dec 2026'))
+    c.addWidget(label('SC4 Icon Studio  ·  v0.4.0  ·  20 Dec 2026'))
     c.addWidget(label("Create Maxis-inspired four-state menu icons\nBased on Panda's Circle Template",True))
     links=QLabel('<a style="color:#19C8FF" href="https://metrocitycentre.github.io/">License</a>  ·  <a style="color:#19C8FF" href="https://metrocitycentre.github.io/">Support</a>')
-    links.setOpenExternalLinks(True);c.addWidget(links);c.addWidget(label('Developed by',True))
-    word=QLabel();word.setPixmap(art('wordmark.png').scaledToWidth(270,Qt.TransformationMode.SmoothTransformation))
-    word.setStyleSheet('background:#F4F8FF; padding:5px; border-radius:4px;');word.setFixedSize(290,45)
+    links.setOpenExternalLinks(True);c.addWidget(links);c.addWidget(label('Developed by The Regional Municipality of Metropolitan City Centre',True))
+    word=QLabel();pix=QPixmap(str(ASSETS/'theme/wordmark-white.webp'))
+    word.setPixmap(pix.scaledToWidth(300,Qt.TransformationMode.SmoothTransformation))
+    word.setFixedSize(310,max(45,round(300*pix.height()/pix.width())+4))
     c.addWidget(word)
     # Intentionally invisible region beneath the chain-link portion of the wordmark.
     target=QWidget();target.setFixedSize(290,14)
@@ -123,14 +160,16 @@ class ReportPreview(MetroDialog):
             b=button(name,lambda checked=False,i=n:self.stage(i),('info','save','mail')[n]);b.setMinimumWidth(195)
             nav.addWidget(b);self.nav.append(b)
         nav.addStretch()
-        city=QLabel();city.setPixmap(art('sidebar.png').scaledToWidth(195,Qt.TransformationMode.SmoothTransformation))
-        nav.addWidget(city);nav.addWidget(label('SC4 Icon Studio  ·  v0.4.0',True))
+        city=QLabel();city.setPixmap(art('mcc-chainlink.webp').scaledToWidth(75,Qt.TransformationMode.SmoothTransformation));city.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        nav.addWidget(city);support=label('MCC Support',True);support.setAlignment(Qt.AlignmentFlag.AlignCenter);nav.addWidget(support)
         self.stack.addWidget(self.details());self.stack.addWidget(self.diagnostic());self.stack.addWidget(self.review())
         footer=QHBoxLayout();footer.addStretch()
         self.back=button('Back',lambda:self.stage(max(0,self.stack.currentIndex()-1)))
         self.next=button('Next: System & Logs',lambda:self.stage(min(2,self.stack.currentIndex()+1)))
         footer.addWidget(self.back);footer.addWidget(self.next);footer.addWidget(button('Cancel',self.reject))
-        self.content.addLayout(footer);self.stage(0)
+        self.content.addLayout(footer)
+        self.files={};self.challenge=None;self.verified=False;self.busy=False
+        self.stage(0)
     def page(self,title):
         w=QWidget();l=QVBoxLayout(w);l.setContentsMargins(18,14,18,14);l.setSpacing(8)
         w.setStyleSheet('QWidget { background:#0A2040; }')
@@ -165,40 +204,175 @@ class ReportPreview(MetroDialog):
         self.issue_type=name
         for b in self.types:b.set_selected(b.text()==name)
     def diagnostic(self):
+        from PySide6.QtWidgets import QFileDialog
         w,l=self.page('System & Logs')
-        l.addWidget(label('Choose what to include. Review diagnostic information before sharing.',True))
+        l.addWidget(label('Choose what to include. Review each item before sharing.',True))
         self.cards=[]
         for title,desc,glyph in [
-          ('System details','Windows and application version information.','info'),
-          ('Application logs','Recent diagnostic messages from this session.','save'),
-          ('Application screenshot','A capture of the application window.','image'),
-          ('Supporting attachments','Files you choose to include with the report.','folder')]:
+          ('System details','Application, Windows and Python versions.','info'),
+          ('Application logs','Recent log messages, with common secrets redacted.','save'),
+          ('Application screenshot','Capture this application window.','image'),
+          ('Supporting attachments','Choose files to include with the report.','folder')]:
             card=DiagnosticCard(title,desc,glyph);self.cards.append(card);l.addWidget(card)
-        l.addWidget(label('Visual preview only · capture and attachment handling are planned for Phase D.',True))
+        row=QHBoxLayout()
+        row.addWidget(button('Preview diagnostics',self.preview_diagnostics))
+        row.addWidget(button('Add files',self.add_files))
+        row.addWidget(button('Remove selected',self.remove_files))
+        l.addLayout(row)
+        from PySide6.QtWidgets import QListWidget
+        self.file_list=QListWidget();self.file_list.setMaximumHeight(95);l.addWidget(self.file_list)
+        self.file_list.itemDoubleClicked.connect(lambda _:self.preview_file())
+        row.addWidget(button('Preview selected',self.preview_file))
+        self.cards[2].check.toggled.connect(self.capture)
+        self.cards[3].check.toggled.connect(lambda checked:self.add_files() if checked and not any(k!='Application screenshot.png' for k in self.files) else None)
         l.addStretch();return w
+    def capture(self,checked):
+        from PySide6.QtCore import QBuffer,QIODevice
+        from .reporting import attachment
+        if not checked:
+            self.files.pop('Application screenshot.png',None);self.update_files();return
+        buf=QBuffer();buf.open(QIODevice.OpenModeFlag.WriteOnly)
+        self.parent().grab().save(buf,'PNG')
+        try:self.files['Application screenshot.png']=attachment('Application screenshot.png',bytes(buf.data()))
+        except ValueError as e:
+            self.cards[2].check.setChecked(False);self.warn(str(e))
+        self.update_files()
+    def warn(self,message):
+        from PySide6.QtWidgets import QMessageBox
+        QMessageBox.warning(self,'Report a Problem',message)
+    def update_files(self):
+        self.file_list.clear();self.file_list.addItems(list(self.files))
+    def add_files(self):
+        from PySide6.QtWidgets import QFileDialog
+        from pathlib import Path
+        from .reporting import attachment,MAX_FILE,MAX_TOTAL
+        paths,_=QFileDialog.getOpenFileNames(self,'Supporting files','','Images and logs (*.png *.jpg *.jpeg *.gif *.txt *.log)')
+        for path in paths:
+            try:
+                p=Path(path)
+                if p.stat().st_size>MAX_FILE:raise ValueError('File exceeds 5 MB.')
+                item=attachment(p.name,p.read_bytes())
+                total=sum(x['size'] for k,x in self.files.items() if k!=p.name)+item['size']
+                if total>MAX_TOTAL:raise ValueError('Attachments exceed 12 MB.')
+                self.files[p.name]=item
+            except (OSError,ValueError) as e:self.warn(str(e))
+        self.cards[3].check.blockSignals(True)
+        self.cards[3].check.setChecked(any(k!='Application screenshot.png' for k in self.files))
+        self.cards[3].check.blockSignals(False);self.update_files()
+    def remove_files(self):
+        item=self.file_list.currentItem()
+        if item:
+            name=item.text();self.files.pop(name,None)
+            if name=='Application screenshot.png':self.cards[2].check.setChecked(False)
+            self.update_files()
+    def preview_file(self):
+        import base64
+        from PySide6.QtWidgets import QMessageBox
+        item=self.file_list.currentItem()
+        if not item:return
+        entry=self.files[item.text()];data=base64.b64decode(entry['data'])
+        if entry['type'].startswith('image/'):
+            d=QDialog(self);d.setWindowTitle(entry['name']);l=QVBoxLayout(d)
+            pic=QPixmap();pic.loadFromData(data);w=QLabel();w.setPixmap(pic.scaled(620,420,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
+            l.addWidget(w);l.addWidget(button('Close',d.accept));d.exec()
+        else:QMessageBox.information(self,entry['name'],data.decode('utf-8',errors='replace')[:4000])
+    def preview_diagnostics(self):
+        from PySide6.QtWidgets import QMessageBox
+        from .reporting import diagnostics,recent_logs
+        QMessageBox.information(self,'Diagnostic preview','\n'.join(k+': '+v for k,v in diagnostics().items())+'\n\nRecent log\n'+recent_logs()[:4000])
     def review(self):
         w,l=self.page('Review & Submit')
         l.addWidget(label('Report summary'))
         self.summary=QTextEdit();self.summary.setReadOnly(True);self.summary.setMinimumHeight(110);l.addWidget(self.summary)
         l.addWidget(label('Included diagnostics & attachments'))
-        self.attachments=label('No attachments selected.',True);l.addWidget(self.attachments)
-        l.addWidget(QCheckBox('I have reviewed the report and acknowledge the privacy notice.'))
-        notice=DiagnosticCard('Verification and email confirmation',
-            'Unavailable in this prototype. A connected service will verify submissions.','mail')
-        notice.check.hide();l.addWidget(notice);l.addStretch();return w
+        self.attachments=label('No attachments selected.',True);self.attachments.setWordWrap(True);l.addWidget(self.attachments)
+        self.privacy=QCheckBox('I have reviewed the report and acknowledge the privacy notice.')
+        l.addWidget(self.privacy)
+        self.notice=label('Verify in your browser, then confirm your email before an issue is created.',True)
+        self.notice.setWordWrap(True);l.addWidget(self.notice)
+        self.verify=button('Verify in browser',self.verify_service,'mail');l.addWidget(self.verify)
+        self.privacy.toggled.connect(lambda _:self.update_submit())
+        l.addStretch();return w
+    def values(self):
+        return {key:(field.currentText() if isinstance(field,QComboBox) else field.toPlainText() if isinstance(field,QTextEdit) else field.text()).strip()
+                for key,field in self.fields.items()}
+    def valid(self):
+        from .reporting import valid_email
+        v=self.values()
+        return bool(v['Title *'] and v['Description *'] and valid_email(v['Email *']))
+    def report(self):
+        from .reporting import diagnostics,recent_logs
+        return {'type':self.issue_type,'fields':self.values(),
+                'system':diagnostics() if self.cards[0].check.isChecked() else {},
+                'logs':recent_logs() if self.cards[1].check.isChecked() else '',
+                'attachments':[v for k,v in self.files.items() if
+                    (self.cards[2].check.isChecked() if k=='Application screenshot.png' else self.cards[3].check.isChecked())]}
+    def client(self):
+        from .reporting import ReportClient
+        return ReportClient(self.parent().settings.report_endpoint)
+    def verify_service(self):
+        from PySide6.QtGui import QDesktopServices
+        from PySide6.QtCore import QUrl
+        try:client=self.client()
+        except ValueError:
+            self.notice.setText('Reporting service is not configured. Export or share your report manually.');return
+        if self.busy:return
+        self.busy=True
+        if self.challenge:
+            cid,token=self.challenge
+            def check(t):return client.status(cid,token,t)
+            def checked(result):
+                self.busy=False;self.verified=result.get('verified') is True
+                self.notice.setText('Human verification complete.' if self.verified else 'Verification pending. Complete it in your browser, then check again.')
+                self.update_submit()
+            self.parent().task(check,checked,on_error=self.service_error)
+        else:
+            def opened(result):
+                self.busy=False
+                url=QUrl(result['url'])
+                if url.scheme() not in ('https','http'):self.warn('Invalid verification URL.');return
+                self.challenge=(result['id'],result['token'])
+                QDesktopServices.openUrl(url)
+                self.verify.setText('Check verification')
+                self.notice.setText('Complete verification in your browser, then check here.')
+            self.parent().task(lambda t:client.challenge(t),opened,on_error=self.service_error)
+    def service_error(self,message):
+        self.busy=False;self.notice.setText(message);self.update_submit()
+    def update_submit(self):
+        if hasattr(self,'next') and hasattr(self,'privacy'):
+            self.next.setEnabled(self.stack.currentIndex()<2 or
+                (self.valid() and self.privacy.isChecked() and self.verified and bool(self.challenge)))
+    def submit(self):
+        if not self.valid() or not self.privacy.isChecked() or not self.verified or not self.challenge:return
+        client=self.client();cid,token=self.challenge;report=self.report()
+        self.next.setEnabled(False)
+        def sent(result):
+            self.verified=False;self.challenge=None
+            self.notice.setText('Confirmation pending. Check your email to complete the report.')
+            self.verify.setText('Verify in browser');self.update_submit()
+        self.parent().task(lambda t:client.submit(cid,token,report,t),sent,on_error=self.service_error)
     def stage(self,i):
+        current=self.stack.currentIndex()
+        if i>current+1:return
+        if i>current:
+            if i>=1 and not self.valid():
+                self.warn('Enter a title, description and valid email address.');return
         self.stack.setCurrentIndex(i)
         for n,b in enumerate(self.nav):b.set_selected(n==i)
         if self.isVisible():self.nav[i].setFocus()
         self.back.setVisible(i>0)
         title=('Next: System & Logs','Next: Review & Submit','Send Report')[i]
         self.next.setText(title);self.next.setMinimumWidth(self.next.fontMetrics().horizontalAdvance(title)+32)
-        self.next.setEnabled(i<2)
+        try:self.next.clicked.disconnect()
+        except RuntimeError:pass
+        self.next.clicked.connect(self.submit if i==2 else lambda:self.stage(i+1))
+        self.next.setEnabled(True)
         if i==2:
-            values=[]
-            for key,field in self.fields.items():
-                value=field.currentText() if isinstance(field,QComboBox) else field.toPlainText() if isinstance(field,QTextEdit) else field.text()
-                values.append(key+': '+(value or '—'))
-            self.summary.setPlainText(self.issue_type+'\n'+'\n'.join(values))
-            names=[c.accessibleName() for card in self.cards for c in [card.check] if c.isChecked()]
-            self.attachments.setText(', '.join(names) if names else 'No attachments selected.')
+            values=self.values()
+            self.summary.setPlainText(self.issue_type+'\n'+'\n'.join(k+': '+(v or '—') for k,v in values.items()))
+            report=self.report()
+            items=list(report['system']) if report['system'] else []
+            if report['logs']:items.append('Application logs')
+            items.extend(a['name'] for a in report['attachments'])
+            self.attachments.setText(', '.join(items) or 'No diagnostics selected.')
+            self.update_submit()

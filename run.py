@@ -12,6 +12,17 @@ app.setFont(QFont("Segoe UI",10))
 app.setApplicationName("SC4 Icon Studio")
 app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent/'assets/theme/mcc-studio.ico')))
 win=StudioWindow()
+if '--smoke-test' in sys.argv:
+    import json
+    from sc4studio.engine import CATALOG,render
+    from sc4studio.tracing import trace_image
+    from PIL import Image,ImageDraw
+    image=Image.new('RGBA',(100,100));ImageDraw.Draw(image).rectangle((20,20,80,80),fill='white')
+    sprite,_=trace_image(image)
+    assert len(sprite)==3872 and render(1,1,0).size==(176,44)
+    assert len(CATALOG['names'])>=15 and win.current_image is not None
+    Path(sys.argv[sys.argv.index('--smoke-test')+1]).write_text(json.dumps({'status':'passed','python':sys.version,'icons':len(CATALOG['names'])}),encoding='utf-8')
+    sys.exit(0)
 if '--capture' in sys.argv:
     out=Path(sys.argv[sys.argv.index('--capture')+1]);out.mkdir(parents=True,exist_ok=True)
     win.resize(1536,1024);win.show();app.processEvents()
@@ -29,6 +40,9 @@ if '--capture' in sys.argv:
     win.icon=icon;win.page_index=0;win.refresh();app.processEvents()
     win.grab().save(str(out/'10-reference-layout.png'))
     d=win.make_dialog('Report a Problem');d.show();app.processEvents()
+    d.fields["Title *"].setText("Example issue")
+    d.fields["Description *"].setPlainText("Example description for visual review.")
+    d.fields["Email *"].setText("example@example.com")
     for stage in range(3):
         d.stage(stage);app.processEvents();d.grab().save(str(out/f'09-report-stage-{stage+1}.png'))
     d.close()

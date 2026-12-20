@@ -1,0 +1,19 @@
+name = "sc4-icon-studio-reports"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[durable_objects.bindings]]
+name = "DESK"
+class_name = "ReportDesk"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ReportDesk"]
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "sc4-icon-studio-private-reports"
+
+[vars]
+GITHUB_REPO = "metrocitycentre/SC4IconStudio"
+EMAIL_FROM = "SC4 Icon Studio <reports@example.com>"

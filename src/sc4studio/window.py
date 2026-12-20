@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QMainWindow,QWidget,QLabel,QLineEdit,QCheckBox,
     QFileDialog,QToolTip,QApplication)
 from .theme import Backdrop,GlowButton,MetroCombo,STYLE,ASSETS, TEXT,MUTED,CYAN,EDGE,PANEL,pil_pixmap
 from .engine import CATALOG,render,thumbnail
+from .workflows import Workflows
 
 class Preview(QWidget):
     def __init__(self,parent):
@@ -51,7 +52,7 @@ class Canvas(Backdrop):
         super().resizeEvent(event)
         for item in getattr(self,"items",[]):self.position(*item)
 
-class StudioWindow(QMainWindow):
+class StudioWindow(Workflows,QMainWindow):
     def __init__(self):
         super().__init__();self.setWindowTitle("SC4 Icon Studio")
         self.setWindowIcon(QIcon(str(ASSETS/"theme/mcc-studio.ico")))
@@ -60,7 +61,7 @@ class StudioWindow(QMainWindow):
         self.groups=[[],[],[]];self.page=0;self.menu=0;self.sub=0;self.icon=CATALOG["menus"][0]["submenus"][0]["icons"][0]
         self.page_index=0;self.results=[];self.tiles=[];self.syncing=False
         self.build_menu();self.build_header();self.build_choose();self.build_import();self.build_generate();self.build_preview()
-        self.switch(0);self.fill_menus();self.tabs[0].setFocus()
+        self.switch(0);self.fill_menus();self.tabs[0].setFocus();self.init_workflows()
     def put(self,w,*a):return self.canvas.put(w,*a)
     def label(self,t,x,y,w,h,font=17,weight=400,align=None):
         a=QLabel(t);a.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -83,17 +84,16 @@ class StudioWindow(QMainWindow):
         h.addAction("Report a Problem",lambda:self.dialog("Report a Problem"));h.addSeparator()
         h.addAction("About",lambda:self.dialog("About"));h.addAction("Check for Update").setEnabled(False)
     def build_header(self):
-        self.label("SC4 Icon Studio",165,12,405,59,45,700)
-        self.label("M E T R O P O L I T A N   E D I T I O N    ·    v0.4.0",166,72,440,26,14,600)
-        self.label("Create Maxis-inspired four-state menu icons",1124,10,384,34,16,600,Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
-        self.label("Based on Panda's Circle Template",1124,47,384,34,16,600,Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+        self.label("SC4 Icon Studio",155,1,460,42,37,700)
+        self.label("Create Maxis-inspired four-state menu icons",157,43,490,25,17,500)
+        self.label("Based on Panda's Circle Template",157,69,440,25,16,500)
         for text,g,y in [("Settings","settings",170),("Report a Problem","mail",229),("About","info",288)]:
             self.button(text,18,y,238,48,lambda checked=False,t=text:self.dialog(t),g)
         self.label("SC4 Icon Studio",12,824,250,34,24,700,Qt.AlignmentFlag.AlignCenter)
-        self.label("v0.4.0 · Prototype",12,860,250,28,16,400,Qt.AlignmentFlag.AlignCenter)
+        self.label("v0.4.0",12,860,250,28,16,400,Qt.AlignmentFlag.AlignCenter)
         self.tabs=[]
-        for i,(name,g) in enumerate([("Choose an Icon","mountain"),("Import an Icon","image"),("Generate an Icon","sparkle")]):
-            b=self.button(name,277+i*412,124,407,58,lambda checked=False,n=i:self.switch(n),g)
+        for i,(name,g) in enumerate([("Choose an Icon","choose"),("Import an Icon","image"),("Generate an Icon","sparkle")]):
+            b=self.button(name,277+i*414,124,414,58,lambda checked=False,n=i:self.switch(n),g)
             self.tabs.append(b)
     def build_choose(self):
         g=0
@@ -127,9 +127,9 @@ class StudioWindow(QMainWindow):
         self.plabel("Image file (JPG, GIF or PNG)",312,277,760,26,g)
         self.ipath=self.field(QLineEdit(),312,307,945,42,g);self.ipath.setReadOnly(True)
         self.button("Browse…",1270,307,224,42,self.browse,group=g)
-        self.button("Import",312,362,145,42,self.prototype_action,group=g)
-        self.button("Delete",468,362,145,42,self.prototype_action,group=g)
-        self.button("Trace Image",624,362,180,42,self.prototype_action,group=g)
+        self.button("Import",312,362,145,42,self.import_file,group=g)
+        self.button("Delete",468,362,145,42,self.delete_import,group=g)
+        self.button("Trace Image",624,362,180,42,self.trace_import,group=g)
         self.keep=self.field(QCheckBox("Keep Imported Colours"),312,416,340,35,g)
         self.plabel("Import tips",312,464,350,30,g,600)
         self.plabel("• Use a simple silhouette.\n• Prefer transparency and strong contrast.\n• Fine details may disappear in a trace.",312,495,540,94,g)
@@ -147,17 +147,17 @@ class StudioWindow(QMainWindow):
         self.plabel("Generative Text",312,278,900,26,g)
         self.prompt=self.field(QLineEdit(),312,310,1182,48,g)
         self.prompt.setPlaceholderText("Describe a recognizable icon, for example pool hall")
-        self.button("Generate",312,373,250,46,self.prototype_action,"sparkle",g)
+        self.button("Generate",312,373,250,46,self.generate_icon,"sparkle",g)
         self.plabel("Prompt tips",312,442,400,30,g,600)
         self.plabel("• Use 3–4 clear keywords and choose the matching menu.\n• Describe a simple object with a recognizable silhouette.\n• Avoid specific landmarks and tiny details.",312,477,1020,100,g)
     def build_preview(self):
-        self.preview=self.put(Preview(self.canvas),294,623,891,246)
-        self.button("Refresh preview",1210,633,284,50,self.update_preview,"refresh")
-        self.button("Save PNG",1210,698,284,50,self.prototype_action,"save")
-        self.button("Open Output Folder",1210,763,284,50,self.prototype_action,"folder")
-        self.status=self.label("READY  |  Visual prototype",43,925,810,27,17,600)
+        self.preview=self.put(Preview(self.canvas),291,613,900,268)
+        self.refresh_button=self.button("Refresh preview",1210,633,284,50,self.refresh_preview,"refresh")
+        self.save_button=self.button("Save PNG",1210,698,284,50,self.save_png,"save")
+        self.button("Open Output Folder",1210,763,284,50,self.open_output,"folder")
+        self.status=self.label("READY  |  Preview ready",43,925,810,27,17,600)
         
-        self.label("v0.4.0  |  Phase B",1090,925,418,27,16,400,Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+        self.label("SC4 Icon Studio  |  v0.4.0",1090,925,418,27,16,400,Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
     def switch(self,n):
         self.page=n
         for i,group in enumerate(self.groups):
@@ -165,6 +165,7 @@ class StudioWindow(QMainWindow):
         for i,b in enumerate(self.tabs):b.set_selected(i==n)
         self.tabs[n].setFocus()
         if n==0:self.refresh()
+        elif hasattr(self,"settings"):self.refresh_preview()
         else:self.preview.set_image(None)
     def fill_menus(self):
         names=[m["name"] for m in CATALOG["menus"]]
@@ -220,17 +221,11 @@ class StudioWindow(QMainWindow):
     def turn(self,n):self.page_index+=n;self.refresh()
     def search_clear(self):self.search.clear();self.search.setFocus()
     def update_preview(self):
-        if self.page==0 and self.icon>=0:
-            self.preview.set_image(render(self.menu,self.sub,self.icon))
-            self.status.setText("READY  |  Preview ready")
+        if hasattr(self,"settings"):self.refresh_preview()
+        elif self.page==0 and self.icon>=0:self.preview.set_image(render(self.menu,self.sub,self.icon))
     def browse(self):
         path,_=QFileDialog.getOpenFileName(self,"Select an image","","Images (*.png *.jpg *.jpeg *.gif)")
-        if path:
-            self.ipath.setText(path);pix=QPixmap(path)
-            self.original.setPixmap(pix.scaled(self.original.size(),Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.FastTransformation))
-            self.status.setText("●  Image preview loaded · tracing planned for Phase C")
-    def prototype_action(self):
-        self.status.setText("●  Prototype control · implementation planned for Phase C or D")
+        if path:self.ipath.setText(path)
     def make_dialog(self,name):
         from . import dialogs
         if name=="About":return dialogs.about(self)

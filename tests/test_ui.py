@@ -52,7 +52,7 @@ class PrototypeTests(unittest.TestCase):
             d=self.win.make_dialog(name);d.show();self.app.processEvents()
             self.assertTrue(d.isVisible())
             if name=='Report a Problem':
-                d.stage(1);d.stage(2);self.assertFalse(d.next.isEnabled());d.stage(0)
+                d.fields["Title *"].setText("Test");d.fields["Description *"].setPlainText("Test description");d.fields["Email *"].setText("test@example.com");d.stage(1);d.stage(2);self.assertFalse(d.next.isEnabled());d.stage(1);d.stage(0)
             d.close()
     def test_six_original_egg_images_preserved(self):
         from PIL import Image

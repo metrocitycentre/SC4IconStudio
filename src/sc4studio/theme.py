@@ -35,12 +35,14 @@ QComboBox::down-arrow { width: 0px; height: 0px; }
 QComboBox QAbstractItemView { background: #102D50; color: #F4F8FF; selection-background-color: #0065AD; border: 1px solid #32618E; }
 QCheckBox { background: transparent; spacing: 8px; }
 QCheckBox::indicator { width: 17px; height: 17px; border: 1px solid #82A7CA; border-radius: 3px; background: #142D4B; }
-QCheckBox::indicator:checked { background: #008CFF; border: 2px solid #79DEFF; }
+QCheckBox::indicator:checked { background: #008CFF; border: 2px solid #79DEFF; image: url(CHECK_ASSET); }
 QCheckBox:focus { color: #19C8FF; }
 QToolTip { background: #102D50; color: #F4F8FF; border: 1px solid #32618E; padding: 5px; }
 QScrollBar:vertical { background: #0A2040; width: 12px; }
 QScrollBar::handle:vertical { background: #32618E; min-height: 20px; border-radius: 5px; }
 """
+
+STYLE = STYLE.replace("CHECK_ASSET", (ASSETS/"theme/check.svg").as_posix())
 
 class GlowButton(QPushButton):
     """Painted interactive button with a clear focus and selection state."""
@@ -128,12 +130,13 @@ class Backdrop(QWidget):
             glow=QRadialGradient(x,y,r);glow.setColorAt(0,QColor(*col));glow.setColorAt(1,QColor(col[0],col[1],col[2],0))
             p.fillRect(QRectF(x-r,y-r,r*2,r*2),glow)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform,True)
-        self.fit_art(p,self.banner,QRectF(575,-5,550,118))
+        self.fit_art(p,self.banner,QRectF(685,-5,845,119))
         self.fit_art(p,self.side,QRectF(4,635,260,186))
-        p.drawPixmap(QRectF(43,10,101,101),self.logo.pixmap(128,128),QRectF(0,0,128,128))
+        logo=art("mcc-studio-master.png")
+        p.drawPixmap(QRectF(23,3,105,105),logo,QRectF(logo.rect()))
         p.setPen(QPen(QColor(EDGE),1));p.drawLine(155,15,155,99)
-        p.drawLine(12,114,263,114);p.drawLine(275,114,1516,114)
-        for rect in [QRectF(276,180,1242,423),QRectF(291,613,1226,268)]:
+        p.drawLine(0,114,1536,114)
+        for rect in [QRectF(277,180,1240,423),QRectF(277,613,1240,268)]:
             g=QLinearGradient(rect.topLeft(),rect.bottomLeft());g.setColorAt(0,QColor("#102D50"));g.setColorAt(.12,QColor(PANEL));g.setColorAt(1,QColor("#091D36"))
             p.setPen(QPen(QColor(EDGE),1.5));p.setBrush(g);p.drawRoundedRect(rect,13,13)
         p.setPen(QPen(QColor("#32618E"),1));p.drawLine(16,344,254,344)
