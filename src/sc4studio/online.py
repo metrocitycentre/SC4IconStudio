@@ -1,5 +1,6 @@
 """Bounded HTTP, Iconify cache, SVG validation and image generation providers."""
 import io,json,logging,os,re,sqlite3,threading,time,urllib.error,urllib.parse,urllib.request
+from contextlib import closing
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from PIL import Image
@@ -52,7 +53,7 @@ class Cache:
         return db
     def get(self,key):
         try:
-            with self.lock,self._open() as db:
+            with self.lock,closing(self._open()) as db,db:
                 row=db.execute('SELECT value,expires FROM entries WHERE key=?',(key,)).fetchone()
                 if not row or row[1]<time.time():return None
                 db.execute('UPDATE entries SET used=? WHERE key=?',(time.time(),key));return bytes(row[0])
@@ -61,7 +62,7 @@ class Cache:
     def put(self,key,value,ttl):
         if len(value)>4*1024*1024:return
         try:
-            with self.lock,self._open() as db:
+            with self.lock,closing(self._open()) as db,db:
                 now=time.time()
                 db.execute('DELETE FROM entries WHERE expires<?',(now,))
                 db.execute('INSERT OR REPLACE INTO entries VALUES (?,?,?,?)',(key,value,now+ttl,now))
