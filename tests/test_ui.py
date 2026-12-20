@@ -31,13 +31,13 @@ class UITests(unittest.TestCase):
         self.assertTrue(condition())
     def test_initial_and_pagination(self):
         w=self.w
-        self.assertIsNone(w.palette_search.value());self.assertIsNone(w.current_image)
+        self.assertEqual(w.palette_search.value(),(0,0));self.assertIsNone(w.current_image)
         self.assertEqual(len(w.results),len(CATALOG['names']))
         self.assertEqual(sum(not b.isHidden() for b in w.tiles),20)
         w.turn(1);self.assertEqual(w.page_index,1)
-        w.search.setEditText('office building');self.assertEqual(w.page_index,0)
+        w.search.setText('office building');self.assertEqual(w.page_index,0)
         self.assertIn(CATALOG['names'].index('Office building'),w.results)
-        w.search.lineEdit().clear();self.assertEqual(len(w.results),len(CATALOG['names']))
+        w.search.clear();self.assertEqual(len(w.results),len(CATALOG['names']))
     def test_zoning_palette_independent_of_wealth(self):
         w=self.w
         for category,ring in [('Zoning Residential',1),('Zoning Commercial',5),('Zoning Industrial',6)]:
@@ -49,7 +49,7 @@ class UITests(unittest.TestCase):
                 w.select_tile(0);self.assertIsNotNone(w.current_image)
                 self.assertEqual(w.current_image.tobytes(),render(m,s,w.icon).tobytes())
         self.assertEqual(Settings.load().selected_menu,'Zoning Industrial')
-        self.assertEqual(Settings.load().selected_sub,'High Wealth')
+        self.assertEqual(Settings.load().selected_sub,'')
     def test_all_categories_have_valid_palettes(self):
         for i,c in enumerate(CATEGORIES):
             for j,_ in enumerate(c.submenus):
@@ -57,16 +57,27 @@ class UITests(unittest.TestCase):
                 self.assertTrue(0<=s<len(CATALOG['menus'][m]['submenus']))
     def test_preview_interactions(self):
         w=self.w;w.palette_search.restore('Civic','Police');w.select_tile(0)
-        self.assertEqual(w.preview_tabs.currentIndex(),0)
-        w.preview_tabs.setCurrentIndex(1);self.app.processEvents()
-        game=w.game;point=game.icon_rect().center().toPoint()
+        game=w.game;self.app.processEvents();point=game.icon_rect().center().toPoint()
         QTest.mouseMove(game,point);self.assertEqual(game.state(),3)
         QTest.mousePress(game,Qt.MouseButton.LeftButton,pos=point);self.assertEqual(game.state(),2)
         QTest.mouseRelease(game,Qt.MouseButton.LeftButton,pos=point)
-        w.disabled_demo.setChecked(True);self.assertEqual(game.state(),0)
-        w.reset_preview();self.assertEqual(game.state(),1)
+        self.assertEqual(game.state(),3)
         self.assertIsNotNone(game.image)
         self.assertFalse(game.grab().isNull())
+    def test_palette_change_preserves_selected_artwork(self):
+        w=self.w;w.select_tile(0);selected=w.icon;before=w.current_image.tobytes()
+        w.palette_search.restore('Civic')
+        self.assertEqual(w.icon,selected);self.assertNotEqual(w.current_image.tobytes(),before)
+        w.tabs.setCurrentIndex(1);w.palette_import.restore('Zoning Industrial')
+        self.assertEqual(w.palette_import.palette(),(1,2))
+        w.tabs.setCurrentIndex(2);w.palette_generate.restore('Zoning Commercial')
+        self.assertEqual(w.palette_generate.palette(),(1,1))
+    def test_click_help(self):
+        from sc4studio.presentation import Help
+        h=self.w.findChild(Help);QTest.mouseClick(h,Qt.MouseButton.LeftButton)
+        self.app.processEvents();self.assertTrue(h.popup and h.popup.isVisible())
+        QTest.keyClick(h.popup,Qt.Key.Key_Escape);self.app.processEvents()
+        self.assertIsNone(h.popup)
     def test_import_export(self):
         w=self.w;w.tabs.setCurrentIndex(1);w.palette_import.restore('Zoning Industrial','Low Wealth')
         path=Path(self.tmp.name)/'shape.png';im=Image.new('RGBA',(100,100));ImageDraw.Draw(im).rectangle((20,20,80,80),fill='white');im.save(path)
@@ -110,8 +121,8 @@ class UITests(unittest.TestCase):
         w=self.w;w.iconify_state='Available';w.settings.include_online=True
         callbacks=[]
         with patch.object(w,'task',side_effect=lambda fn,success,**kw:callbacks.append(success) or None):
-            w.search.setEditText('house');w.search_online()
-            w.search.setEditText('tree');w.search_online()
+            w.search.setText('house');w.search_online()
+            w.search.setText('tree');w.search_online()
             callbacks[0]([('test:house',{'license':'MIT'})])
             self.assertNotIn('test:house',w.online_results)
             callbacks[1]([('test:tree',{'license':'MIT'})])

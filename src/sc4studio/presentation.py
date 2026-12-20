@@ -46,12 +46,21 @@ class Help(QToolButton):
     def __init__(self,key):
         super().__init__();self.setText('?');self.setAccessibleName('Help: '+key)
         self.setToolTip(HELP[key]);self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setFixedSize(20,20)
+        self.setFixedSize(20,20);self.popup=None
         self.setStyleSheet('QToolButton {border:1px solid #5686b5;border-radius:10px;background:#102d50;color:#b6c9dd;font-weight:bold;} QToolButton:hover,QToolButton:focus {border-color:#19c8ff;color:white;}')
-    def focusInEvent(self,e):
-        super().focusInEvent(e)
-        from PySide6.QtWidgets import QToolTip
-        QToolTip.showText(self.mapToGlobal(self.rect().bottomLeft()),self.toolTip(),self)
+        self.clicked.connect(self.open_help)
+    def open_help(self):
+        from PySide6.QtWidgets import QMenu,QWidgetAction
+        if self.popup and self.popup.isVisible():self.popup.close();return
+        menu=QMenu(self);self.popup=menu
+        label=QLabel(self.toolTip());label.setWordWrap(True);label.setFixedWidth(255)
+        label.setStyleSheet('padding:10px;color:#f4f8ff;background:#102d50;')
+        action=QWidgetAction(menu);action.setDefaultWidget(label);menu.addAction(action)
+        menu.aboutToHide.connect(lambda: self.clear_popup(menu))
+        menu.popup(self.mapToGlobal(self.rect().bottomLeft()))
+    def clear_popup(self,menu):
+        if self.popup is menu:self.popup=None
+        menu.deleteLater()
 
 def caption(text,key):
     w=QWidget();r=QHBoxLayout(w);r.setContentsMargins(0,0,0,0);r.setSpacing(6)
@@ -96,20 +105,23 @@ class ChainActivity(QWidget):
     def tick(self):self.phase=(self.phase+1)%32;self.update()
     def paintEvent(self,e):
         p=QPainter(self);p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        p.drawPixmap(self.rect(),self.logo)
+        layer=QImage(self.size(),QImage.Format.Format_ARGB32_Premultiplied);layer.fill(Qt.GlobalColor.transparent)
+        q=QPainter(layer);q.drawPixmap(self.rect(),self.logo)
+        level=getattr(self,'level','success')
+        color={'success':GREEN,'warning':GOLD,'error':ERROR,'busy':CYAN}.get(level,GREEN)
+        q.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+        q.fillRect(layer.rect(),QColor(color))
         if self.busy and not self.reduced:
-            # Clip the travelling light to the logo's alpha channel.
-            layer=QImage(self.size(),QImage.Format.Format_ARGB32_Premultiplied);layer.fill(Qt.GlobalColor.transparent)
-            q=QPainter(layer);q.drawPixmap(self.rect(),self.logo)
             q.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceAtop)
             g=QLinearGradient(0,self.phase*2-25,0,self.phase*2-5)
-            g.setColorAt(0,QColor(25,200,255,0));g.setColorAt(.5,QColor(125,240,255,200));g.setColorAt(1,QColor(25,200,255,0))
-            q.fillRect(layer.rect(),g);q.end();p.drawImage(0,0,layer)
+            g.setColorAt(0,QColor(125,240,255,0));g.setColorAt(.5,QColor(210,255,255,200));g.setColorAt(1,QColor(125,240,255,0))
+            q.fillRect(layer.rect(),g)
+        q.end();p.drawImage(0,0,layer)
 
 class StatusBar(QWidget):
     """Operation tokens prevent concurrent work from overwriting another operation."""
     def __init__(self):
-        super().__init__();self.setFixedHeight(34);self.tokens={};self.notice=None;self.until=0
+        super().__init__();self.setFixedHeight(34);self.tokens={};self.conditions={};self.notice=None;self.until=0
         row=QHBoxLayout(self);row.setContentsMargins(8,2,12,2);row.setSpacing(14)
         self.activity=ChainActivity();row.addWidget(self.activity)
         self.text=QLabel('READY');row.addWidget(self.text,1)
@@ -123,83 +135,63 @@ class StatusBar(QWidget):
         if self.notice and time.monotonic()<self.until and priority[level]<priority[self.notice[1]]:
             return
         self.notice=(message,level);self.until=time.monotonic()+seconds;self.refresh()
+    def condition(self,key,message=None,level='warning'):
+        if message:self.conditions[key]=(message,level)
+        else:self.conditions.pop(key,None)
+        self.refresh()
     def refresh(self):
         if self.notice and time.monotonic()>=self.until:self.notice=None
         busy=bool(self.tokens);self.activity.set_busy(busy) if self.activity.busy!=busy else None
-        msg,level=(next(reversed(self.tokens.values())),'busy') if busy else (self.notice or ('READY','success'))
+        options=list(self.conditions.values())+([self.notice] if self.notice else [])
+        priority={'success':0,'warning':1,'error':2}
+        notice=max(options,key=lambda x:priority[x[1]]) if options else ('READY','success')
+        msg,level=(next(reversed(self.tokens.values())),'busy') if busy else notice
         self.text.setText(msg);self.text.setStyleSheet('color:'+{'busy':TEXT,'success':GREEN,'warning':GOLD,'error':ERROR}[level])
-        self.setProperty('level',level);self.update()
+        self.setProperty('level',level);self.activity.level=level;self.activity.update();self.update()
     def paintEvent(self,e):
         p=QPainter(self);p.fillRect(self.rect(),QColor(PANEL))
         p.setPen(QPen(QColor({'busy':CYAN,'success':GREEN,'warning':GOLD,'error':ERROR}.get(self.property('level'),EDGE)),2))
         p.drawLine(0,0,self.width(),0)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor({'busy':CYAN,'success':GREEN,'warning':GOLD,'error':ERROR}.get(self.property('level'),GREEN)))
-        p.drawEllipse(QRectF(34,12,8,8))
 
 class GamePreview(QWidget):
-    """A painted game-menu approximation. Only the user's icon is interactive."""
+    """Compact, interactive simulation of one icon in a SimCity menu strip."""
     def __init__(self):
-        super().__init__();self.image=None;self.context=None;self.hover=False;self.down=False;self.disabled=False
-        self.setMouseTracking(True);self.setFocusPolicy(Qt.FocusPolicy.StrongFocus);self.setMinimumHeight(150)
-        rng=random.Random(72);self.grass=QImage(256,128,QImage.Format.Format_RGB32)
+        super().__init__();self.image=None;self.palette=None;self.hover=False;self.down=False
+        self.setMouseTracking(True);self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setMinimumSize(120,130);self.setMaximumSize(210,210)
+        rng=random.Random(72);self.grass=QImage(128,128,QImage.Format.Format_RGB32)
         for y in range(128):
-            for x in range(256):
+            for x in range(128):
                 v=rng.randrange(-17,18);self.grass.setPixelColor(x,y,QColor(75+v,102+v,51+v//2))
         self.grass_pix=QPixmap.fromImage(self.grass)
     def set_image(self,image):self.image=pil_pixmap(image) if image else None;self.update()
-    def set_context(self,palette):
-        from .engine import CATALOG,thumbnail
-        self.context_zoning=bool(palette and palette[0]==1)
-        self.context=pil_pixmap(thumbnail(*palette,CATALOG['menus'][palette[0]]['submenus'][palette[1]]['icons'][0])) if palette else None
-        self.update()
-    def reset(self):self.hover=self.down=self.disabled=False;self.update()
-    def set_disabled(self,value):self.disabled=value;self.down=False;self.update()
-    def enterEvent(self,e):self.hover=self.icon_rect().contains(e.position());self.update()
+    def set_context(self,palette):self.palette=palette;self.update()
+    def icon_rect(self):
+        s=min(52,self.width()*.38,self.height()*.42)
+        return QRectF((self.width()-s)/2,(self.height()-s)/2,s,s)
+    def state(self):return 2 if self.down else 3 if self.hover else 1
     def leaveEvent(self,e):self.hover=False;self.down=False;self.update()
     def mouseMoveEvent(self,e):self.hover=self.icon_rect().contains(e.position());self.update()
     def mousePressEvent(self,e):
-        if e.button()==Qt.MouseButton.LeftButton and self.icon_rect().contains(e.position()) and not self.disabled:self.down=True;self.update()
-    def mouseReleaseEvent(self,e):self.down=False;self.update()
+        if e.button()==Qt.MouseButton.LeftButton and self.icon_rect().contains(e.position()):self.down=True;self.update()
+    def mouseReleaseEvent(self,e):self.down=False;self.hover=self.icon_rect().contains(e.position());self.update()
     def keyPressEvent(self,e):
-        if e.key() in (Qt.Key.Key_Space,Qt.Key.Key_Return) and not self.disabled:self.down=True;self.update()
+        if e.key() in (Qt.Key.Key_Space,Qt.Key.Key_Return):self.down=True;self.update()
         else:super().keyPressEvent(e)
     def keyReleaseEvent(self,e):self.down=False;self.update()
-    def icon_rect(self):
-        s=min(100,max(36,self.height()-35))
-        return QRectF(self.width()*.64,self.height()/2-s/2,s,s)
-    def state(self):return 0 if self.disabled else 2 if self.down else 3 if self.hover else 1
     def paintEvent(self,e):
-        p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.drawTiledPixmap(self.rect(),self.grass_pix)
-        # Translucent menu rail and a short flyout, drawn as game context.
-        cy=self.height()/2;x=self.width()*.39
-        p.setPen(QPen(QColor(216,233,181,110),1));p.setBrush(QColor(196,217,166,105))
-        p.drawRoundedRect(QRectF(x-29,8,58,self.height()-16),16,16)
-        p.drawRoundedRect(QRectF(x,cy-24,self.width()*.35,48),12,12)
-        p.setPen(QPen(QColor('#a7b68e'),2));p.setBrush(QColor('#304b87'))
-        p.drawEllipse(QRectF(x-22,cy-22,44,44))
-        if getattr(self,'context_zoning',False):
-            clip=QPainterPath();clip.addEllipse(QRectF(x-19,cy-19,38,38))
-            p.save();p.setClipPath(clip);p.fillRect(QRectF(x-20,cy-20,40,40),QColor('#324779'))
-            for a in range(-4,5):
-                for b in range(-4,5):
-                    if (a+b)%2==0:
-                        from PySide6.QtGui import QPolygonF
-                        px=x+(a-b)*5;py=cy+(a+b)*2.5
-                        p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor('#cad8ee'))
-                        p.drawPolygon(QPolygonF([QPointF(px,py-2.5),QPointF(px+5,py),QPointF(px,py+2.5),QPointF(px-5,py)]))
-            p.restore()
-        elif self.context:
-            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform,False)
-            p.drawPixmap(QRectF(x-21,cy-21,42,42),self.context,QRectF(self.context.rect()))
-        else:
-            p.setPen(QColor('#edf4ff'));p.setFont(QFont('Segoe UI',19,QFont.Weight.Bold));p.drawText(QRectF(x-22,cy-22,44,44),Qt.AlignmentFlag.AlignCenter,'▥')
-        p.setPen(QColor('#d9e9c2'));p.drawLine(int(x+25),int(cy),int(self.icon_rect().left()),int(cy))
+        p=QPainter(self);p.drawTiledPixmap(self.rect(),self.grass_pix)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        # Menu families follow the original ring palette: terrain, zoning,
+        # transportation, utilities and civic respectively.
+        colours=[(110,170,83),(130,156,115),(167,118,163),(180,164,47),(213,143,46)]
+        m=self.palette[0] if self.palette else 0
+        rgb=colours[min(m,len(colours)-1)]
+        rect=self.icon_rect();cx=self.width()/2
+        strip=QRectF(cx-rect.width()*.72,8,rect.width()*1.44,self.height()-16)
+        p.setPen(QPen(QColor(*rgb,190),1.5));p.setBrush(QColor(*rgb,115));p.drawRoundedRect(strip,16,16)
         if self.image:
-            s=self.image.width()/4;src=QRectF(self.state()*s,0,s,self.image.height())
             p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform,False)
-            p.drawPixmap(self.icon_rect(),self.image,src)
-        else:
-            p.setPen(QColor(TEXT));p.drawText(self.icon_rect(),Qt.AlignmentFlag.AlignCenter,'—')
-        if self.hasFocus():p.setPen(QPen(QColor(CYAN),1,Qt.PenStyle.DotLine));p.setBrush(Qt.BrushStyle.NoBrush);p.drawRect(self.rect().adjusted(1,1,-1,-1))
+            p.drawPixmap(rect,self.image,QRectF(self.state()*44,0,44,44))
+        if self.hasFocus():
+            p.setPen(QPen(QColor(CYAN),1,Qt.PenStyle.DotLine));p.setBrush(Qt.BrushStyle.NoBrush);p.drawRect(self.rect().adjusted(1,1,-1,-1))

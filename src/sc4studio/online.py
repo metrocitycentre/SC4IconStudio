@@ -115,42 +115,86 @@ class Iconify:
         if not ID.fullmatch(ident):raise ValueError('Invalid icon identifier.')
         prefix,name=ident.split(':')
         svg=self.cached('/'+prefix+'/'+name+'.svg',14*86400,task)
-        sprite=svg_sprite(svg)
-        log.info('Iconify artwork processed')
+        try:sprite=svg_sprite(svg)
+        except ValueError as exc:
+            log.warning('Iconify artwork failed id=%s collection=%s reason=%s',ident,prefix,exc);raise
+        log.info('Iconify artwork processed id=%s',ident)
         return sprite
 
 def svg_sprite(data):
-    """Strict SVG subset rendered into an alpha mask. No URLs, CSS, scripts or entities."""
-    if len(data)>512*1024 or re.search(br'<!|<\?',data):raise ValueError('Unsupported SVG declaration.')
+    """Normalize a safe monochrome Iconify document or fragment for Qt SVG."""
+    if isinstance(data,str):data=data.encode()
+    data=re.sub(br'^\s*<\?xml\s+version=[^?]*\?>',b'',data,count=1,flags=re.I)
+    if len(data)>512*1024 or re.search(br'<!|<\?',data):
+        raise ValueError('SVG declarations are unsupported.')
+    data=data.strip()
     try:root=ET.fromstring(data)
-    except ET.ParseError:raise ValueError('Invalid SVG.') from None
+    except ET.ParseError:
+        try:root=ET.fromstring(b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'+data+b'</svg>')
+        except ET.ParseError:raise ValueError('Invalid SVG XML.') from None
     ns='{http://www.w3.org/2000/svg}'
-    tags={'svg','g','path','rect','circle','ellipse','line','polyline','polygon'}
+    if root.tag not in ('svg',ns+'svg'):
+        wrapper=ET.Element(ns+'svg',{'viewBox':'0 0 24 24'});wrapper.append(root);root=wrapper
+    tags={'svg','g','path','rect','circle','ellipse','line','polyline','polygon','defs','clipPath','mask','use'}
     attrs={'viewBox','width','height','x','y','x1','x2','y1','y2','cx','cy','r','rx','ry',
            'd','points','fill','stroke','stroke-width','stroke-linecap','stroke-linejoin',
            'fill-rule','clip-rule','transform','opacity','fill-opacity','stroke-opacity',
-           'preserveAspectRatio','aria-hidden','role'}
-    colours=set();count=0
+           'preserveAspectRatio','aria-hidden','role','id','clip-path','mask','href'}
+    colours=set();count=0;ids=set();refs=[]
+    mask_elements={id(el) for mask in root.iter(ns+'mask') for el in mask.iter()}
     for el in root.iter():
-        count+=1
-        tag=el.tag.removeprefix(ns)
-        if count>1000 or tag not in tags:raise ValueError('Unsupported SVG element.')
+        count+=1;tag=el.tag.removeprefix(ns)
+        if count>1000 or tag not in tags:raise ValueError('Unsupported SVG element: '+tag[:30])
         if el.text and el.text.strip():raise ValueError('SVG text is unsupported.')
-        for k,v in el.attrib.items():
-            if k not in attrs or len(v)>100000 or re.search(r'url\s*\(|[<>;&]',v,re.I):
-                raise ValueError('Unsupported SVG attribute.')
-            if k in ('fill','stroke') and v not in ('none','currentColor'):
-                v=v.lower()
-                if v in ('black','#000','#000000'):colours.add('black')
-                elif v in ('white','#fff','#ffffff'):colours.add('white')
-                elif re.fullmatch(r'#[0-9a-f]{3}(?:[0-9a-f]{3})?',v):colours.add(v)
-                else:raise ValueError('Unsupported SVG colour.')
-    if root.tag not in ('svg',ns+'svg') or len(colours)>1:raise ValueError('Multicolour SVG is unsupported.')
+        el.tag=ns+tag
+        if 'style' in el.attrib:
+            style=el.attrib.pop('style')
+            for decl in style.split(';'):
+                if not decl.strip():continue
+                key,sep,val=decl.partition(':');key=key.strip();val=val.strip()
+                if not sep or key not in ('fill','stroke','opacity','fill-opacity','stroke-opacity','stroke-width','fill-rule'):
+                    raise ValueError('Unsupported SVG style.')
+                el.set(key,val)
+        for raw,v in list(el.attrib.items()):
+            k='href' if raw=='{http://www.w3.org/1999/xlink}href' else raw
+            if k not in attrs or len(v)>100000 or re.search(r'[<>;&]',v):
+                raise ValueError('Unsupported SVG attribute: '+k[:30])
+            if raw!=k:del el.attrib[raw];el.set(k,v)
+            if k=='id':
+                if not re.fullmatch(r'[A-Za-z_][\w.-]*',v):raise ValueError('Invalid SVG id.')
+                ids.add(v)
+            if k in ('clip-path','mask','href'):
+                match=re.fullmatch(r'(?:url\(#([\w.-]+)\)|#([\w.-]+))',v)
+                if not match:raise ValueError('External SVG reference rejected.')
+                refs.append(match.group(1) or match.group(2))
+            elif re.search(r'url\s*\(',v,re.I):raise ValueError('SVG URL rejected.')
+            if k in ('fill','stroke'):
+                colour=v.lower().strip()
+                if colour=='none':continue
+                if colour in ('currentcolor','black','#000','#000000'):colour='#000000'
+                elif colour in ('white','#fff','#ffffff'):colour='#ffffff'
+                elif re.fullmatch(r'#[0-9a-f]{3}',colour):colour='#'+''.join(c*2 for c in colour[1:])
+                elif not re.fullmatch(r'#[0-9a-f]{6}',colour):raise ValueError('Unsupported SVG paint.')
+                # White within a mask is a mask channel, not a second foreground.
+                if id(el) not in mask_elements:
+                    colours.add(colour)
+                el.set(k,colour)
+    if any(ref not in ids for ref in refs):raise ValueError('Unresolved SVG reference.')
+    if len(colours)>1:raise ValueError('Multicolour SVG is unsupported.')
+    if 'viewBox' not in root.attrib:
+        try:
+            w=float(root.get('width','24').removesuffix('px'));h=float(root.get('height','24').removesuffix('px'))
+            if not (0<w<=100000 and 0<h<=100000):raise ValueError()
+            root.set('viewBox',f'0 0 {w} {h}')
+        except ValueError:raise ValueError('Invalid SVG dimensions.') from None
+    root.attrib.pop('width',None);root.attrib.pop('height',None)
+    ET.register_namespace('', 'http://www.w3.org/2000/svg')
+    normalized=ET.tostring(root,encoding='utf-8')
     from PySide6.QtCore import QByteArray,Qt,QRectF
     from PySide6.QtGui import QImage,QPainter
     from PySide6.QtSvg import QSvgRenderer
-    renderer=QSvgRenderer(QByteArray(data))
-    if not renderer.isValid():raise ValueError('SVG could not be rendered.')
+    renderer=QSvgRenderer(QByteArray(normalized))
+    if not renderer.isValid():raise ValueError('Qt could not render SVG.')
     box=renderer.viewBoxF();w,h=box.width(),box.height()
     if not (0<w<=100000 and 0<h<=100000) or max(w/h,h/w)>30:raise ValueError('Invalid SVG dimensions.')
     scale=112/max(w,h);ww,hh=w*scale,h*scale
@@ -183,7 +227,7 @@ def validate_endpoint(url):
     return url
 
 class Generator:
-    def __init__(self):self.last_classic=0;self.lock=threading.Lock()
+    def __init__(self):self.last_classic=None;self.lock=threading.Lock()
     def test(self,settings,task=None,secret=''):
         headers={}
         if settings.provider=='custom':
@@ -198,7 +242,7 @@ class Generator:
             request('https://gen.pollinations.ai/image/models',timeout=10,task=task,limit=1024*1024)
         return True
     def cooldown(self,settings):
-        if settings.provider=='pollinations' and settings.pollinations_mode=='classic' and self.last_classic:
+        if settings.provider=='pollinations' and settings.pollinations_mode=='classic' and self.last_classic is not None:
             return max(0,45-(time.monotonic()-self.last_classic))
         return 0
     def generate(self,settings,prompt,menu,secret,task):
@@ -212,7 +256,7 @@ class Generator:
         headers={};data=None
         if settings.provider=='pollinations' and settings.pollinations_mode=='classic':
             with self.lock:
-                remaining=45-(time.monotonic()-self.last_classic)
+                remaining=0 if self.last_classic is None else 45-(time.monotonic()-self.last_classic)
                 if remaining>0:raise RuntimeError('Pollinations Classic allows one image per 45 seconds per IP. Retry shortly.')
                 self.last_classic=time.monotonic()
             url='https://image.pollinations.ai/prompt/'+urllib.parse.quote(controlled,safe='')+'?'+urllib.parse.urlencode({'width':512,'height':512,'seed':random.randrange(2**31)})

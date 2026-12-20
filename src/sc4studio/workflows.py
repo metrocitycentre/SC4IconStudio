@@ -30,7 +30,7 @@ class Workflows:
         if not os.environ.get('SC4_OFFLINE_TEST'):QTimer.singleShot(0,self.start_ai)
     def status_message(self,text,level='success'):
         self.status.message(text,level)
-    def task(self,fn,success=None,modal=None,on_error=None,label=None,on_end=None):
+    def task(self,fn,success=None,modal=None,on_error=None,label=None,on_end=None,quiet=False):
         t=Task(fn,self);self.tasks.add(t)
         message=label or modal
         if message:self.status.begin(id(t),message)
@@ -38,7 +38,7 @@ class Workflows:
             if not self.closing and success:success(value)
         def fail(message):
             if not self.closing:
-                self.status_message(message,'error')
+                if not quiet:self.status_message(message,'error')
                 if on_error:on_error(message)
                 if modal:QMessageBox.warning(self,'SC4 Icon Studio',message)
         def cleanup():
@@ -72,12 +72,13 @@ class Workflows:
         wait=self.generator.cooldown(self.settings)
         valid=self.palette_generate.value() is not None
         self.generate_button.setEnabled(self.provider_ready and not self.generating and valid and len(self.candidates)<3 and wait<=0)
-        self.generate_button.setText('Generate · 1 request' if not wait else f'Wait {int(wait)+1}s')
+        self.generate_button.setText('Generate · 1 request' if not wait else 'Please wait')
         self.cancel_generate.setVisible(self.generating)
         self.clear_candidates.setEnabled(bool(self.candidates) and not self.generating)
         if wait and not self.generating and self._cooldown_notice!=True:
-            self._cooldown_notice=True;self.status.message(f'Please wait {int(wait)+1} seconds before generating another image.','warning',wait+1)
-        if not wait:self._cooldown_notice=False
+            self._cooldown_notice=True;self.status.condition('cooldown','Please wait before generating a new image.')
+        if not wait and self._cooldown_notice:
+            self._cooldown_notice=False;self.status.condition('cooldown')
     def refresh_preview(self,*_):
         im=None
         try:
@@ -140,7 +141,7 @@ class Workflows:
         prompt=self.prompt.text().strip()
         if not prompt:QMessageBox.information(self,'Generate','Enter a description of the icon.');return
         cfg=Settings(**vars(self.settings));m,s=self.palette_generate.value()
-        menu=CATEGORIES[m].name+' / '+CATEGORIES[m].submenus[s][0]
+        menu=CATEGORIES[m].name
         try:secret=Credentials(cfg.provider,cfg.endpoint).read() if cfg.provider=='custom' or cfg.pollinations_mode=='key' else ''
         except OSError: self.status_message('Credential Manager unavailable','error');return
         self.generating=True;rev=self.generation_revision;self.update_generate_state()
@@ -192,7 +193,7 @@ class Workflows:
                 except FileExistsError:continue
             else:raise OSError('Too many files with this name.')
             if self.page==0 and self.online_selected:
-                meta=self.online_meta.get(self.online_selected,{})
+                meta=self.online_meta.get(self.online_selected) or self.iconify.metadata(self.online_selected)
                 credit='\n'.join([self.online_selected,'Collection: '+(meta.get('collection') or 'Unavailable'),
                     'Author: '+(meta.get('author') or 'Unavailable'),'License: '+(meta.get('license') or 'License information unavailable'),
                     meta.get('license_url',''),meta.get('author_url',''),meta.get('source',''),

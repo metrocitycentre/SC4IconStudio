@@ -37,11 +37,14 @@ if '--smoke-test' in sys.argv:
     win.show();app.processEvents()
     assert len(win.tiles)==20 and len(win.results)>0
     win.palette_search.restore('Zoning Commercial','High Wealth')
-    win.search.setEditText('Office');win.select_tile(0);app.processEvents()
+    win.search.setText('Office');win.select_tile(0);app.processEvents()
     assert win.current_image and win.current_image.size==(176,44)
-    win.preview_tabs.setCurrentIndex(1);win.game.set_disabled(True)
-    assert win.game.state()==0
-    win.reset_preview();assert win.game.state()==1
+    from PySide6.QtCore import QPoint,Qt
+    from PySide6.QtTest import QTest
+    point=win.game.icon_rect().center().toPoint()
+    QTest.mouseMove(win.game,point);assert win.game.state()==3
+    QTest.mousePress(win.game,Qt.MouseButton.LeftButton,pos=point);assert win.game.state()==2
+    QTest.mouseRelease(win.game,Qt.MouseButton.LeftButton,pos=point)
     app.processEvents();assert not win.game.grab().isNull()
     with tempfile.TemporaryDirectory() as folder:
         win.settings.output=folder;win.save_png()
@@ -64,7 +67,7 @@ if '--capture' in sys.argv:
     win.resize(1440,940);win.show();app.processEvents()
     win.grab().save(str(out/'01-search.png'))
     win.palette_search.restore('Zoning Commercial','High Wealth');win.select_tile(0);app.processEvents()
-    win.preview_tabs.setCurrentIndex(1);app.processEvents();win.grab().save(str(out/'02-in-game.png'))
+    app.processEvents();win.grab().save(str(out/'02-in-game.png'))
     win.tabs.setCurrentIndex(1);app.processEvents();win.grab().save(str(out/'03-import.png'))
     win.tabs.setCurrentIndex(2);app.processEvents();win.grab().save(str(out/'04-generate.png'))
     for name,file in [('Settings','05-settings.png'),('About','06-about.png'),('Report a Problem','07-report.png')]:

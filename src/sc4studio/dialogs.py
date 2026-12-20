@@ -147,11 +147,14 @@ def settings(parent):
 
 def about(parent):
     d=MetroDialog(parent,'About SC4 Icon Studio','')
-    d.resize(570,320);c=d.content
+    d.resize(570,380);c=d.content
     c.addWidget(label('SC4 Icon Studio  ·  v0.4.0  ·  20 Dec 2026'))
     c.addWidget(label("Create Maxis-inspired four-state menu icons\nBased on Panda's Circle Template",True))
     links=QLabel('<a style="color:#19C8FF" href="https://metrocitycentre.github.io/">License</a>  ·  <a style="color:#19C8FF" href="https://metrocitycentre.github.io/">Support</a>')
-    links.setOpenExternalLinks(True);c.addWidget(links);c.addWidget(label('Developed by The Regional Municipality of Metropolitan City Centre',True))
+    links.setOpenExternalLinks(True);c.addWidget(links)
+    info=QLabel('Panda’s Circle Template supplies the four-state template. <a href="https://iconify.design/">Iconify</a> provides optional SVG icons. Collections have individual licenses and may require attribution. See <a href="https://iconify.design/docs/license/">Iconify licensing</a>.')
+    info.setWordWrap(True);info.setOpenExternalLinks(True);c.addWidget(info)
+    c.addWidget(label('Developed by The Regional Municipality of Metropolitan City Centre',True))
     word=QLabel();pix=QPixmap(str(ASSETS/'theme/wordmark-white.webp'))
     word.setPixmap(pix.scaledToWidth(300,Qt.TransformationMode.SmoothTransformation))
     word.setFixedSize(310,max(45,round(300*pix.height()/pix.width())+4))

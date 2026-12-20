@@ -2,7 +2,7 @@
 from PySide6.QtCore import Qt,Signal,QSignalBlocker,QSize,QRectF
 from PySide6.QtGui import QIcon,QPainter,QColor,QPen,QFont,QLinearGradient,QAction
 from PySide6.QtWidgets import (QMainWindow,QWidget,QLabel,QLineEdit,QComboBox,QTabWidget,
- QVBoxLayout,QHBoxLayout,QGridLayout,QScrollArea,QCompleter,QToolButton,QPushButton,
+ QVBoxLayout,QHBoxLayout,QGridLayout,QScrollArea,QToolButton,QPushButton,
  QCheckBox,QMessageBox,QSizePolicy,QTabBar)
 from .theme import STYLE,GlowButton,MetroCombo,ASSETS,EDGE,PANEL,CYAN,TEXT,MUTED,pil_pixmap
 from .presentation import Header,Sidebar,StatusBar,GamePreview,Toggle,Help,caption
@@ -28,9 +28,9 @@ def action(text,fn,glyph=None):
 def icon(name):return QIcon(str(ASSETS/'theme'/(name+'.svg')))
 
 class FullTabBar(QTabBar):
-    def sizeHint(self):
-        size=super().sizeHint()
-        if self.parentWidget():size.setWidth(max(size.width(),self.parentWidget().width()-4))
+    def tabSizeHint(self,index):
+        size=super().tabSizeHint(index)
+        if self.parentWidget():size.setWidth(max(1,self.parentWidget().width()//max(1,self.count())))
         return size
 
 class PaletteSelector(QWidget):
@@ -38,48 +38,46 @@ class PaletteSelector(QWidget):
     def __init__(self):
         super().__init__();r=row();self.setLayout(r)
         a=QWidget();al=layout_col(a,0,3);al.addWidget(caption('Main Menu','main'))
-        self.main=MetroCombo();self.main.addItem('Select a Main Menu');self.main.addItems([c.name for c in CATEGORIES]);al.addWidget(self.main)
-        b=QWidget();bl=layout_col(b,0,3);bl.addWidget(caption('Submenu','sub'))
-        self.sub=MetroCombo();bl.addWidget(self.sub);r.addWidget(a,1);r.addWidget(b,1)
-        self.populate();self.main.currentIndexChanged.connect(self.main_changed)
-        self.sub.currentIndexChanged.connect(lambda _:self.changed.emit())
-    def populate(self):
-        with QSignalBlocker(self.sub):
-            self.sub.clear();self.sub.addItem('Select an Icon Type')
-            m=self.main.currentIndex()-1
-            if m>=0:self.sub.addItems([s[0] for s in CATEGORIES[m].submenus])
-    def main_changed(self,_):self.populate();self.changed.emit()
-    def value(self):
-        m,s=self.main.currentIndex()-1,self.sub.currentIndex()-1
-        return (m,s) if m>=0 and s>=0 else None
-    def palette(self):
-        v=self.value()
-        return palette_for(*v) if v else None
-    def restore(self,main,sub):
+        self.main=MetroCombo();self.main.setMinimumHeight(32);self.main.addItems([c.name for c in CATEGORIES]);al.addWidget(self.main)
+        r.addWidget(a,1)
+        self.main.currentIndexChanged.connect(lambda _:self.changed.emit())
+    def value(self):return self.main.currentIndex(),0
+    def palette(self):return palette_for(*self.value())
+    def restore(self,main,sub=''):
         names=[c.name for c in CATEGORIES]
-        if main in names:
-            self.main.setCurrentIndex(names.index(main)+1)
-            subs=[s[0] for s in CATEGORIES[names.index(main)].submenus]
-            if sub in subs:self.sub.setCurrentIndex(subs.index(sub)+1)
+        if main in names:self.main.setCurrentIndex(names.index(main))
 
 class FourPreview(QWidget):
     def __init__(self):
-        super().__init__();self.image=None;self.setMinimumHeight(120)
-    def set_image(self,im):self.image=pil_pixmap(im) if im else None;self.update()
+        super().__init__();self.cells=[];self.image=None
+        self.setMinimumHeight(130)
+        outer=QVBoxLayout(self);outer.setContentsMargins(8,5,8,5);outer.setSpacing(2);outer.addWidget(caption('Four-State Preview','four'))
+        r=QWidget();l=QHBoxLayout(r);l.setContentsMargins(0,0,0,0);l.setSpacing(2);outer.addWidget(r,1)
+        for name in ('Disabled','Normal','Active','Highlighted'):
+            cell=QWidget();cl=QVBoxLayout(cell);cl.setContentsMargins(0,0,0,0);cl.setSpacing(2)
+            art=StateArt(len(self.cells));cl.addWidget(art,1)
+            r=QHBoxLayout();r.setContentsMargins(0,0,0,0);r.setSpacing(4);r.addStretch()
+            r.addWidget(QLabel(name));r.addWidget(Help('four'));r.addStretch();cl.addLayout(r)
+            l.addWidget(cell,1);self.cells.append(art)
+    def set_image(self,im):
+        self.image=pil_pixmap(im) if im else None
+        for c in self.cells:c.image=self.image;c.update()
     def paintEvent(self,e):
-        p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r=QRectF(self.rect()).adjusted(2,2,-2,-2);p.setPen(QPen(QColor(EDGE),1));p.setBrush(QColor(PANEL));p.drawRoundedRect(r,8,8)
-        inner=r.adjusted(8,8,-8,-26);p.save();p.setClipRect(inner)
-        for y in range(int(inner.top()),int(inner.bottom())+8,8):
-            for x in range(int(inner.left()),int(inner.right())+8,8):
-                p.fillRect(x,y,8,8,QColor('#213645' if ((x-int(inner.left()))//8+(y-int(inner.top()))//8)%2 else '#172836'))
+        p=QPainter(self);p.setPen(QPen(QColor(EDGE),1));p.setBrush(QColor(PANEL))
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(.5,.5,-.5,-.5),8,8)
+
+class StateArt(QWidget):
+    def __init__(self,index):super().__init__();self.index=index;self.image=None
+    def paintEvent(self,e):
+        p=QPainter(self);r=self.rect().adjusted(2,2,-2,-2)
+        p.setClipRect(r)
+        for y in range(r.top(),r.bottom()+8,8):
+            for x in range(r.left(),r.right()+8,8):
+                p.fillRect(x,y,8,8,QColor('#213645' if ((x-r.left())//8+(y-r.top())//8)%2 else '#172836'))
         if self.image:
-            w=min(inner.width(),inner.height()*4);h=w/4
+            size=min(r.width(),r.height());target=QRectF(r.center().x()-size/2,r.center().y()-size/2,size,size)
             p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform,False)
-            p.drawPixmap(QRectF(inner.center().x()-w/2,inner.center().y()-h/2,w,h),self.image,QRectF(self.image.rect()))
-        p.restore();p.setPen(QColor(TEXT))
-        for i,t in enumerate(('Disabled','Normal','Active','Highlighted')):
-            p.drawText(QRectF(r.left()+i*r.width()/4,r.bottom()-25,r.width()/4,24),Qt.AlignmentFlag.AlignCenter,t)
+            p.drawPixmap(target,self.image,QRectF(self.index*44,0,44,44))
 
 class CandidateBox(QWidget):
     selected=Signal(int)
@@ -129,32 +127,28 @@ class StudioWindow(Discovery,Workflows,QMainWindow):
         self.status=StatusBar();return self.status
     def build_search(self):
         w=QWidget();l=layout_col(w,12,7)
-        self.palette_search=PaletteSelector();l.addWidget(self.palette_search)
+        self.palette_search=PaletteSelector()
         self.palette_search.changed.connect(self.search_palette_changed)
-        r=row();l.addLayout(r,0)
-        col=QWidget();cl=layout_col(col,0,3);cl.addWidget(caption('Search or Select an Icon Type','search'))
-        self.search=MetroCombo();self.search.setEditable(True);self.search.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        self.search.addItems(CATALOG['names']);self.search.setCurrentIndex(-1)
-        self.search.lineEdit().setPlaceholderText('Search built-in and online icons…')
-        self.search.lineEdit().setClearButtonEnabled(True)
-        comp=QCompleter(CATALOG['names'],self.search);comp.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
-        comp.setFilterMode(Qt.MatchFlag.MatchContains);comp.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
-        self.search.setCompleter(comp);cl.addWidget(self.search);r.addWidget(col,1)
+        r=row();l.addLayout(r,0);r.addWidget(self.palette_search,1)
+        col=QWidget();cl=layout_col(col,0,3);cl.addWidget(caption('Search for an Icon','search'))
+        self.search=QLineEdit();self.search.setMinimumHeight(32)
+        self.search.setPlaceholderText('Search built-in and online icons…')
+        self.search.setClearButtonEnabled(True);cl.addWidget(self.search);r.addWidget(col,1)
+        self.search.returnPressed.connect(self.search_online)
+        r=row();l.addLayout(r);r.addStretch()
+        self.online_toggle=Toggle('Include Online Results');r.addWidget(self.online_toggle)
+        r.addWidget(Help('online'));self.online_state=QLabel('Checking service…');r.addWidget(self.online_state)
         self.count=QLabel('');self.count.setMinimumWidth(145);r.addWidget(self.count)
         self.prev=action('‹ Previous',lambda:self.turn(-1));self.next=action('Next ›',lambda:self.turn(1))
         r.addWidget(self.prev);r.addWidget(self.next)
-        self.search.lineEdit().returnPressed.connect(lambda:self.search_online())
-        r=row();l.addLayout(r);self.online_toggle=Toggle('Include Online Results');r.addWidget(self.online_toggle)
-        r.addWidget(Help('online'));self.online_state=QLabel('Checking service…');r.addWidget(self.online_state);r.addStretch()
-        self.source_button=action('Source & license',self.show_source);r.addWidget(self.source_button);r.addWidget(Help('source'))
+        
         grid=QGridLayout();grid.setSpacing(6);l.addLayout(grid,1)
         for i in range(PAGE_SIZE):
-            b=GlowButton('',kind='tile');b.setMinimumHeight(42);b.setMaximumHeight(58);b.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Expanding)
+            b=GlowButton('',kind='tile');b.setMinimumHeight(42);b.setMaximumHeight(76);b.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Expanding)
             b.setIconSize(QSize(32,32));b.clicked.connect(lambda checked=False,k=i:self.select_tile(k))
             grid.addWidget(b,i//5,i%5);self.tiles.append(b)
         for c in range(5):grid.setColumnStretch(c,1)
-        for n in range(4):grid.setRowStretch(n,0)
-        grid.setAlignment(Qt.AlignmentFlag.AlignTop)
+        for n in range(4):grid.setRowStretch(n,1)
         self.tabs.addTab(w,icon('search'),'Search for an Icon')
     def build_import(self):
         w=QWidget();l=layout_col(w,12,8)
@@ -162,8 +156,7 @@ class StudioWindow(Discovery,Workflows,QMainWindow):
         self.palette_import.changed.connect(lambda:self.refresh_preview())
         l.addWidget(caption('Import Image','import'))
         r=row();l.addLayout(r);self.ipath=QLineEdit();self.ipath.setReadOnly(True);r.addWidget(self.ipath,1)
-        r.addWidget(action('Browse…',self.browse,'folder'))
-        r=row();l.addLayout(r)
+        browse=action('Browse…',self.browse,'folder');browse.setMinimumWidth(105);r.addWidget(browse)
         for name,fn in [('Import',self.import_file),('Delete',self.delete_import),('Trace Image',self.trace_import)]:
             r.addWidget(action(name,fn))
         r.addWidget(Help('trace'));r.addStretch()
@@ -182,7 +175,7 @@ class StudioWindow(Discovery,Workflows,QMainWindow):
         self.palette_generate=PaletteSelector();l.addWidget(self.palette_generate)
         l.addWidget(caption('Generation Prompt','prompt'))
         self.prompt=QLineEdit();self.prompt.setPlaceholderText('Describe one recognizable icon');self.prompt.setMaxLength(300);l.addWidget(self.prompt)
-        r=row();l.addLayout(r);self.generate_button=action('Generate',self.generate_icon,'sparkle')
+        r=row();l.addLayout(r);self.generate_button=action('Generate',self.generate_icon,'sparkle');self.generate_button.setMinimumWidth(170)
         self.cancel_generate=action('Cancel',self.cancel_generation);self.cancel_generate.hide()
         self.clear_candidates=action('Clear candidates',self.clear_generated)
         r.addWidget(self.generate_button);r.addWidget(self.cancel_generate);r.addWidget(self.clear_candidates);r.addStretch()
@@ -197,22 +190,14 @@ class StudioWindow(Discovery,Workflows,QMainWindow):
     def build_preview(self):
         panel=QWidget();l=layout_col(panel,0,0)
         r=row();l.addLayout(r)
-        self.preview_tabs=QTabWidget();self.preview_tabs.setMinimumHeight(170);self.preview_tabs.setMaximumHeight(245)
         self.preview=FourPreview();self.game=GamePreview()
-        self.preview_tabs.addTab(self.preview,'Four-State Preview');self.preview_tabs.addTab(self.game,'In-Game Preview')
-        r.addWidget(self.preview_tabs,1)
-        actions=QWidget();al=layout_col(actions,0,5);actions.setMinimumWidth(175);actions.setMaximumWidth(245)
+        r.addWidget(self.preview,1)
+        gamebox=QWidget();gl=layout_col(gamebox,0,3);gl.addWidget(caption('In-Game Preview','game'));gl.addWidget(self.game);r.addWidget(gamebox)
+        actions=QWidget();al=layout_col(actions,0,5);actions.setMinimumWidth(195);actions.setMaximumWidth(220)
         self.refresh_button=action('Refresh preview',self.refresh_preview,'refresh')
         self.save_button=action('Save PNG',self.save_png,'save')
         for b in (self.refresh_button,self.save_button,action('Open Output Folder',self.open_output,'folder')):al.addWidget(b)
-        al.addStretch();r.addWidget(actions);self.preview_tabs.currentChanged.connect(lambda _:self.game.reset())
-        r=row();l.addLayout(r);r.addWidget(QLabel('Four states'));r.addWidget(Help('four'));r.addWidget(QLabel('In-game'));r.addWidget(Help('game'))
-        self.disabled_demo=QCheckBox('Disabled demonstration');self.disabled_demo.toggled.connect(self.game.set_disabled)
-        self.reset_game=action('Reset preview',self.reset_preview);r.addWidget(self.disabled_demo);r.addWidget(self.reset_game);r.addStretch()
-        self.preview_tabs.currentChanged.connect(lambda n:(self.disabled_demo.setVisible(n==1),self.reset_game.setVisible(n==1)))
-        self.disabled_demo.hide();self.reset_game.hide()
-        self.preview_panel=panel
-    def reset_preview(self):self.disabled_demo.setChecked(False);self.game.reset()
+        r.addWidget(actions,0,Qt.AlignmentFlag.AlignVCenter);self.preview_panel=panel
     def switch(self,n):
         self.page=n
         if hasattr(self,'settings'):self.log.info('Tab changed tab=%s',n);self.refresh_preview()
@@ -220,22 +205,20 @@ class StudioWindow(Discovery,Workflows,QMainWindow):
         if hasattr(self,'settings'):
             v=self.palette_search.value()
             self.settings.selected_menu=CATEGORIES[v[0]].name if v else ''
-            self.settings.selected_sub=CATEGORIES[v[0]].submenus[v[1]][0] if v else ''
+            self.settings.selected_sub=''
             try:self.settings.save()
             except OSError:self.log.warning('Palette preference could not be saved')
         self.refresh(True)
     def available(self):
-        v=self.palette_search.value()
-        if not v:return range(len(CATALOG['names']))
-        m,s=v;cat=CATEGORIES[m]
-        return cat.submenus[s][1]
+        # The selected menu controls the palette. Search covers the full library.
+        return range(len(CATALOG['names']))
     def refresh(self,reset=False):
         if not hasattr(self,'tiles') or not self.tiles:return
         if reset:self.page_index=0
-        words=self.search.currentText().casefold().split()
+        words=self.search.text().casefold().split()
         ids=[i for i in self.available() if all(w in CATALOG['names'][i].casefold() for w in words)]
         self.results=ids+list(self.online_results if hasattr(self,'online_results') else [])
-        if self.icon is not None and self.icon not in ids:self.icon=None
+        
         pages=max(1,(len(self.results)+PAGE_SIZE-1)//PAGE_SIZE);self.page_index=min(self.page_index,pages-1)
         self.count.setText(f'{len(self.results)} results · {self.page_index+1} / {pages}')
         self.prev.setEnabled(self.page_index>0);self.next.setEnabled(self.page_index+1<pages)
@@ -249,24 +232,34 @@ class StudioWindow(Discovery,Workflows,QMainWindow):
                 b.setIcon(QIcon(pil_pixmap(thumbnail(*pal,item))))
                 b.set_selected(item==self.icon and self.online_selected is None)
             else:
-                meta=self.online_meta.get(item,{})
+                meta=self.online_meta.get(item) or self.iconify.metadata(item)
                 lic=meta.get('license') or 'License information unavailable'
                 b.setText(item.split(':')[1]+' · Iconify')
                 b.setToolTip(f"{item}\n{meta.get('collection') or item.split(':')[0]}\n{lic}\n{meta.get('license_url','')}")
                 sprite=self.online_images.get(item)
                 if sprite:
                     from .engine import render_sprite
-                    b.setIcon(QIcon(pil_pixmap(render_sprite(*pal,sprite).crop((44,0,88,44)))))
-                else:b.setIcon(icon('image'))
+                    key=(item,pal)
+                    if key not in self.thumbnail_icons:
+                        if len(self.thumbnail_icons)>500:self.thumbnail_icons.clear()
+                        self.thumbnail_icons[key]=QIcon(pil_pixmap(render_sprite(*pal,sprite).crop((44,0,88,44))))
+                    b.setIcon(self.thumbnail_icons[key])
+                elif item in self.thumbnail_errors:
+                    b.setIcon(QIcon());b.setText(item.split(':')[1]+' · Unavailable')
+                    b.setToolTip(b.toolTip()+'\n'+self.thumbnail_errors[item])
+                else:
+                    b.setIcon(QIcon());b.setText(item.split(':')[1]+' · Loading…')
                 b.set_selected(item==self.online_selected)
-        self.source_button.setEnabled(self.online_selected is not None or self.icon is not None)
         if hasattr(self,'settings') and self.page==0:self.refresh_preview()
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(0,self.queue_thumbnails) if hasattr(self,'pending') else None
     def select_tile(self,k):
         pos=self.page_index*PAGE_SIZE+k
         if pos>=len(self.results):return
         item=self.results[pos]
         if isinstance(item,int):self.icon=item;self.online_selected=None
-        else:self.online_selected=item;self.icon=None;self.load_online(item)
+        else:self.online_selected=item;self.icon=None
+        
         self.log.info('Icon selected source=%s','built-in' if isinstance(item,int) else 'Iconify')
         self.refresh()
     def turn(self,n):self.page_index+=n;self.refresh()

@@ -10,9 +10,9 @@ Download **SC4IconStudio-v0.4.0-RC-Windows-x64** from the [Windows portable work
 
 ## Using the studio
 
-1. Select a Main Menu and Submenu. Residential, Commercial and Industrial each have Low, Medium and High Wealth options. The category fixes the border palette.
-2. Search or select a built-in icon. Include Online Results adds Iconify matches when the service is available. Search terms are sent to Iconify. The preference is saved and the service is rechecked periodically.
-3. Select an icon, inspect its source and license, and use Four-State Preview or In-Game Preview. The game view is an approximation. Hover and press the user icon, or enable the disabled demonstration. Reset restores the normal state.
+1. Select a Main Menu. Residential, Commercial and Industrial have separate palette entries. The menu changes the palette while preserving the selected artwork.
+2. Search by typing in the search field or select a built-in icon. Use Previous and Next to change pages. Include Online Results adds Iconify matches when the service is available. Search terms are sent to Iconify. The preference is saved and the service is rechecked periodically.
+3. Select an icon. The Four-State Preview and compact In-Game Preview appear together. Hover or press the game icon to inspect its state. The game view is a visual approximation. Iconify collection licensing is described in About and in the export attribution file.
 4. Save PNG exports a transparent 176 × 44 strip. Iconify exports have a separate attribution file. Check the original license before redistribution. Unknown licenses are explicitly identified.
 5. Import accepts PNG, JPG and GIF. Import and trace, optionally keeping sampled colours. Built-in search and import work offline.
 

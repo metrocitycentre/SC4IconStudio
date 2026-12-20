@@ -1,5 +1,6 @@
 """Debounced, cancellable online discovery with a separate user preference."""
 import os
+from collections import OrderedDict
 from PySide6.QtCore import QTimer,QSignalBlocker
 from .online import Iconify
 
@@ -7,11 +8,12 @@ PAGE_SIZE=20
 class Discovery:
     def init_discovery(self):
         self.iconify=Iconify();self.online_results=[];self.online_meta={}
-        self.online_images={};self.online_selected=None;self.pending=set()
+        self.online_images=OrderedDict();self.online_selected=None;self.pending=set()
+        self.thumbnail_errors={};self.thumbnail_icons={};self.thumbnail_generation=0
         self.search_revision=0;self.iconify_state='Checking';self.search_task=None
         self.search_timer=QTimer(self);self.search_timer.setSingleShot(True)
         self.search_timer.setInterval(400);self.search_timer.timeout.connect(self.search_online)
-        self.search.lineEdit().textChanged.connect(self.queue_search)
+        self.search.textChanged.connect(self.queue_search)
         self.retry_timer=QTimer(self);self.retry_timer.setInterval(60000)
         self.retry_timer.timeout.connect(self.check_iconify);self.retry_timer.start()
         self.online_toggle.setChecked(self.settings.include_online)
@@ -43,14 +45,15 @@ class Discovery:
         except OSError:self.log.warning('Could not save online preference')
         self.update_online_indicator();self.queue_search()
     def queue_search(self,*_):
-        self.search_revision+=1;self.online_results=[];self.online_meta={};self.online_selected=None
+        self.search_revision+=1;self.online_results=[];self.online_meta={}
+        self.thumbnail_generation+=1
         if self.search_task:self.search_task.cancel();self.search_task=None
         self.search_timer.stop();self.refresh(True)
-        if self.search.currentText().strip() and self.settings.include_online and self.iconify_state=='Available':
+        if self.search.text().strip() and self.settings.include_online and self.iconify_state=='Available':
             self.search_timer.start()
     def search_online(self):
         self.search_timer.stop()
-        query=self.search.currentText().strip();revision=self.search_revision
+        query=self.search.text().strip();revision=self.search_revision
         if not query or not self.settings.include_online or self.iconify_state!='Available':return
         self.log.info('Iconify search requested')
         def done(items):
@@ -63,15 +66,30 @@ class Discovery:
             self.iconify_state='Unavailable';self.update_online_indicator()
             self.status_message('Iconify search unavailable','error')
         self.search_task=self.task(lambda t:self.iconify.search(query,t),done,on_error=failed,label='Searching Iconify…')
+    def queue_thumbnails(self):
+        """Fetch only visible results, with at most four concurrent downloads."""
+        if self.closing:return
+        start=self.page_index*PAGE_SIZE
+        for ident in self.results[start:start+PAGE_SIZE]:
+            if isinstance(ident,int) or ident in self.online_images or ident in self.pending or ident in self.thumbnail_errors:continue
+            if len(self.pending)>=4:break
+            self.load_online(ident)
     def load_online(self,ident):
-        if ident in self.online_images:self.refresh_preview();return
-        if ident in self.pending:return
+        if ident in self.online_images or ident in self.pending:return
         self.pending.add(ident)
         def done(sprite):
-            self.pending.discard(ident);self.online_images[ident]=sprite
-            self.refresh();self.refresh_preview()
+            self.online_images[ident]=sprite;self.online_images.move_to_end(ident)
+            while len(self.online_images)>300:
+                old=next((k for k in self.online_images if k!=self.online_selected),None)
+                if old is None:break
+                del self.online_images[old]
         def fail(msg):
+            self.thumbnail_errors[ident]=msg
+            self.log.warning('Iconify thumbnail failed id=%s reason=%s',ident,msg)
+        def end():
             self.pending.discard(ident)
-            self.status_message('Icon artwork unavailable or unsupported','error')
-            if self.online_selected==ident:self.online_selected=None;self.refresh_preview()
-        self.task(lambda t:self.iconify.icon(ident,t),done,on_error=fail,label='Loading icon artwork…')
+            if not self.closing:
+                self.refresh()
+                if self.online_selected==ident:self.refresh_preview()
+                self.queue_thumbnails()
+        self.task(lambda t:self.iconify.icon(ident,t),done,on_error=fail,on_end=end,quiet=True)
