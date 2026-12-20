@@ -99,11 +99,18 @@ class Iconify:
         for ident in ids:
             meta=info.get(ident.split(':')[0],{})
             lic=meta.get('license',{});author=meta.get('author',{})
-            if lic.get('spdx') not in LICENSES:continue
-            result.append((ident,{'collection':meta.get('name',''),'license':lic['spdx'],
-                'license_url':lic.get('url',''),'author':author.get('name',''),'author_url':author.get('url','')}))
+            record={'id':ident,'name':ident.split(':')[1],'prefix':ident.split(':')[0],
+                'collection':meta.get('name',''),'license':lic.get('spdx') or lic.get('title') or '',
+                'license_url':lic.get('url',''),'author':author.get('name',''),
+                'author_url':author.get('url',''),
+                'source':'https://icon-sets.iconify.design/'+ident.replace(':','/')+'/'}
+            self.cache.put('meta:'+ident,json.dumps(record).encode(),90*86400)
+            result.append((ident,record))
         log.info('Iconify search completed results=%d',len(result))
         return result
+    def metadata(self,ident):
+        data=self.cache.get('meta:'+ident)
+        return json.loads(data) if data else {}
     def icon(self,ident,task=None):
         if not ID.fullmatch(ident):raise ValueError('Invalid icon identifier.')
         prefix,name=ident.split(':')
@@ -190,7 +197,14 @@ class Generator:
         else:
             request('https://gen.pollinations.ai/image/models',timeout=10,task=task,limit=1024*1024)
         return True
+    def cooldown(self,settings):
+        if settings.provider=='pollinations' and settings.pollinations_mode=='classic' and self.last_classic:
+            return max(0,45-(time.monotonic()-self.last_classic))
+        return 0
     def generate(self,settings,prompt,menu,secret,task):
+        # Backwards-compatible single-image API.
+        return process_candidate(self.generate_raw(settings,prompt,menu,secret,task)[0])
+    def generate_raw(self,settings,prompt,menu,secret,task):
         import random
         controlled=('Single simple flat black pictogram silhouette on a pure white background, centered, '
             'bold clean shapes, no text, no gradients, no shadows, no border. Subject: '+prompt[:300]+
@@ -213,23 +227,41 @@ class Generator:
             data=json.dumps({'prompt':controlled,'width':512,'height':512}).encode()
         log.info('Generation requested provider=%s',settings.provider)
         raw,_=request(url,data=data,headers=headers,timeout=settings.timeout,task=task)
-        try:
-            with Image.open(io.BytesIO(raw)) as im:
-                if im.width*im.height>16_000_000:raise ValueError('Image is too large.')
-                im.load();rgba=im.convert('RGBA')
-        except (OSError,ValueError,Image.DecompressionBombError):
-            raise ValueError('Provider did not return a supported image.') from None
-        # Infer background polarity from the corners. Preserve genuine alpha if supplied.
-        rgba.thumbnail((256,256));alpha=rgba.getchannel('A')
-        if alpha.getextrema()[0]<240:mask=alpha
-        else:
-            gray=rgba.convert('L');w,h=gray.size
-            corners=[gray.getpixel(p) for p in ((0,0),(w-1,0),(0,h-1),(w-1,h-1))]
-            dark_bg=sum(corners)/4<128
-            mask=gray.point(lambda x:255 if (x>160 if dark_bg else x<95) else 0)
-        bounds=mask.getbbox()
-        if not bounds:raise ValueError('Generated image has no recognizable foreground.')
-        mask=mask.crop(bounds);mask.thumbnail((112,112),Image.Resampling.LANCZOS)
-        scale=112/max(mask.size);mask=mask.resize((max(1,round(mask.width*scale)),max(1,round(mask.height*scale))),Image.Resampling.LANCZOS)
-        canvas=Image.new('L',(112,112));canvas.paste(mask,((112-mask.width)//2,(112-mask.height)//2))
-        result=alpha_sprite(canvas);log.info('Generated silhouette processed');return result
+        # Custom providers may return a single image or a JSON object containing
+        # up to three base64-encoded images from this one explicit request.
+        import base64
+        if settings.provider=='custom' and raw.lstrip().startswith(b'{'):
+            try:
+                items=json.loads(raw)['images']
+                if not isinstance(items,list) or not 1<=len(items)<=3:raise ValueError()
+                bodies=[base64.b64decode(x,validate=True) for x in items]
+            except (ValueError,KeyError,TypeError):
+                raise ValueError('Invalid candidate response.') from None
+        else:bodies=[raw]
+        images=[]
+        for body in bodies:
+            try:
+                with Image.open(io.BytesIO(body)) as im:
+                    if im.width*im.height>16_000_000:raise ValueError()
+                    im.load();images.append(im.convert('RGBA'))
+            except (OSError,ValueError,Image.DecompressionBombError):
+                raise ValueError('Provider did not return a supported image.') from None
+        return images
+
+def process_candidate(image):
+    # Preserve the raw candidate. Only the selected image is converted.
+    rgba=image.convert("RGBA")
+    rgba.thumbnail((256,256));alpha=rgba.getchannel('A')
+    if alpha.getextrema()[0]<240:mask=alpha
+    else:
+        gray=rgba.convert('L');w,h=gray.size
+        corners=[gray.getpixel(p) for p in ((0,0),(w-1,0),(0,h-1),(w-1,h-1))]
+        dark_bg=sum(corners)/4<128
+        mask=gray.point(lambda x:255 if (x>160 if dark_bg else x<95) else 0)
+    bounds=mask.getbbox()
+    if not bounds:raise ValueError('Generated image has no recognizable foreground.')
+    mask=mask.crop(bounds)
+    scale=112/max(mask.size)
+    mask=mask.resize((max(1,round(mask.width*scale)),max(1,round(mask.height*scale))),Image.Resampling.LANCZOS)
+    canvas=Image.new('L',(112,112));canvas.paste(mask,((112-mask.width)//2,(112-mask.height)//2))
+    result=alpha_sprite(canvas);log.info('Generated silhouette processed');return result

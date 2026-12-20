@@ -127,7 +127,12 @@ def settings(parent):
                     on_error=lambda msg:status.setText(msg))
     c.addWidget(button('Test connection',check,'refresh'))
     log=QCheckBox('Enable Log');log.setChecked(draft.logging);c.addWidget(log)
-    c.addWidget(label('Log location: '+str(log_directory() or 'Unavailable'),True))
+    logs=QHBoxLayout();folder=log_directory();logs.addWidget(label('Log location: '+str(folder or 'Unavailable'),True),1)
+    def open_logs():
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        if folder:QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder.resolve())))
+    logs.addWidget(button('Open Logs',open_logs,'folder'));c.addLayout(logs)
     c.addStretch();row=QHBoxLayout();row.addStretch()
     def save():
         try:
@@ -142,7 +147,7 @@ def settings(parent):
 
 def about(parent):
     d=MetroDialog(parent,'About SC4 Icon Studio','')
-    d.resize(570,405);c=d.content
+    d.resize(570,320);c=d.content
     c.addWidget(label('SC4 Icon Studio  ·  v0.4.0  ·  20 Dec 2026'))
     c.addWidget(label("Create Maxis-inspired four-state menu icons\nBased on Panda's Circle Template",True))
     links=QLabel('<a style="color:#19C8FF" href="https://metrocitycentre.github.io/">License</a>  ·  <a style="color:#19C8FF" href="https://metrocitycentre.github.io/">Support</a>')
@@ -155,7 +160,7 @@ def about(parent):
     target=QWidget();target.setFixedSize(290,14)
     trigger=HiddenTrigger(target);trigger.setGeometry(5,0,35,13);d.egg_trigger=trigger
     c.addWidget(target)
-    c.addStretch();row=QHBoxLayout();row.addStretch();row.addWidget(button('Close',d.accept));c.addLayout(row)
+    row=QHBoxLayout();row.addStretch();row.addWidget(button('Close',d.accept));c.addLayout(row);d.adjustSize()
     return d
 
 class DiagnosticCard(QFrame):

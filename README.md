@@ -1,74 +1,45 @@
-# SC4 Icon Studio · v0.4.0
+# SC4 Icon Studio v0.4.0 RC
 
-A portable Windows desktop studio for creating four-state SimCity 4 menu icons using Panda's Circle Template. Developed by The Regional Municipality of Metropolitan City Centre.
+A portable Windows x64 desktop application for creating Maxis-inspired four-state SimCity 4 menu icons using Panda's Circle Template. Developed by The Regional Municipality of Metropolitan City Centre.
 
-## Use the portable build
+This is a release candidate for user acceptance testing.
 
-Download the Windows x64 artifact from the [Windows portable workflow](https://github.com/metrocitycentre/SC4IconStudio/actions/workflows/windows-portable.yml), extract the release ZIP and run **SC4 Icon Studio.exe**. Keep its entire directory together. Python and Qt are not required on the destination PC. Windows may warn about an unsigned executable.
+## Windows portable build
 
-## Workflows
+Download **SC4IconStudio-v0.4.0-RC-Windows-x64** from the [Windows portable workflow](https://github.com/metrocitycentre/SC4IconStudio/actions/workflows/windows-portable.yml). Open the latest successful run and download its artifact. Extract the artifact, then the contained ZIP. Keep the entire extracted directory together and run **SC4 Icon Studio.exe**. No Python, Qt, installer or administrator access is required. Windows may warn about an unsigned executable.
 
-- **Choose an Icon** filters the built-in library immediately. The first Submenu entry searches all submenus of that main menu. The separate Show All Icon Types checkbox searches the entire built-in library while retaining the selected colour palette. Search also queries Iconify after a short delay. Results are paginated 15 at a time. The type dropdown remains a curated built-in list.
-- **Import an Icon** accepts PNG, JPG and GIF. Import and trace the image, optionally retaining sampled colours. The built-in library and import work without internet access.
-- **Generate an Icon** sends a short description and menu context to the selected online image provider. A returned image is converted into a transparent silhouette. Each request can produce a different result. Cancel from the progress dialog; an already submitted remote request may still be processed or charged.
-- **Save PNG** exports the displayed four-state strip, 176 × 44 pixels. The output folder is configurable in Settings. Iconify exports also include attribution metadata and a companion attribution text file.
+## Using the studio
 
-## Online AI and connectivity
+1. Select a Main Menu and Submenu. Residential, Commercial and Industrial each have Low, Medium and High Wealth options. The category fixes the border palette.
+2. Search or select a built-in icon. Include Online Results adds Iconify matches when the service is available. Search terms are sent to Iconify. The preference is saved and the service is rechecked periodically.
+3. Select an icon, inspect its source and license, and use Four-State Preview or In-Game Preview. The game view is an approximation. Hover and press the user icon, or enable the disabled demonstration. Reset restores the normal state.
+4. Save PNG exports a transparent 176 × 44 strip. Iconify exports have a separate attribution file. Check the original license before redistribution. Unknown licenses are explicitly identified.
+5. Import accepts PNG, JPG and GIF. Import and trace, optionally keeping sampled colours. Built-in search and import work offline.
 
-Open **Settings → Online AI**. Pollinations is the default. Classic uses the public image endpoint without a key and is subject to service availability and a shared per-IP limit of one image per 45 seconds. The application also offers Pollinations authenticated access with your own key. Provider terms, quotas and prices can change. The connection check checks the model catalog or authenticated account endpoint; it cannot guarantee that a subsequent generation will succeed. Use **Test connection** to retry. No developer key is bundled and no other provider is silently substituted.
+## Online generation
 
-For a custom service, select **Custom API**, enter its HTTPS endpoint and optionally a bearer token. HTTP is permitted only for loopback testing. The endpoint must support:
+Choose Pollinations or a custom provider in Settings. Each Generate click sends **one request**. Select from up to three returned or separately requested candidates. Classic Pollinations has a shared per-IP cooldown of approximately 45 seconds. An already submitted request may continue or incur charges after cancellation. No shared key is included.
 
-- `HEAD` on the configured URL for availability checks, returning a successful status.
-- `POST` to the same URL with JSON `{"prompt":"...","width":512,"height":512}`.
-- A PNG, JPEG or other Pillow-supported image as the response body, up to 12 MiB. Do not return a JSON image URL.
-- If configured, `Authorization: Bearer <token>`. Redirects are rejected to protect credentials.
+Custom endpoints must use HTTPS, except loopback HTTP for testing. HEAD on the endpoint checks availability. POST sends JSON with `prompt`, `width` and `height`. Return a raw image, or JSON `{"images":["BASE64_IMAGE", ...]}` containing one to three images from that single request. Responses are limited to 12 MiB. Optional bearer credentials are stored in Windows Credential Manager. Redirects are rejected. Do not put secrets in URLs or prompts.
 
-Windows stores supplied credentials in Windows Credential Manager, separately per provider or custom endpoint. On non-Windows development systems credentials are held only for the current process. Never put credentials in the endpoint URL. Generation prompts are sent to the selected service; the Classic URL contains the prompt. Avoid private information. Iconify search terms are sent to Iconify. Service checks are independent and a failure does not establish that the whole internet is offline.
+## Diagnostics and settings
 
-Iconify results are limited to selected permissive licenses, and unsupported or multicolour SVGs are excluded. Collection, author, source and license information is included with online exports. Check the applicable license before redistribution. Search and SVG data are cached locally with expiration and size limits.
+Settings, cached Iconify data and rotating logs live in the user's application-data directory. Settings includes an Open Logs button. Logs retain up to 30 daily backups and exclude credentials and prompt bodies. Set `SC4_STUDIO_HOME` to isolate development data. Reporting retains its existing configured-service requirements; live email and GitHub submission require the separate reporting backend.
 
-## Logs and settings
+## Run and build locally
 
-Enable logging in Settings. Logs are written to `Logs` beside the executable when writable, otherwise to the user application-data directory. Settings shows the active location. Logs rotate daily with 30-day retention. They record operation types, status and errors without credentials or full prompts. Settings and the bounded online cache live in the user's application-data directory. Set `SC4_STUDIO_HOME` to isolate development data.
-
-The Report a Problem wizard retains its diagnostic and review features. Live submission requires a separately configured service and verification. See [reporting deployment](reporting-worker/README.md). No live GitHub submission is implied.
-
-## Run locally
-
-Use 64-bit CPython 3.15 with the standard GIL. In PowerShell from the project directory:
+Use 64-bit CPython 3.15 with the standard GIL:
 
 ```powershell
 py -3.15 -m venv .venv315
 .\.venv315\Scripts\python.exe -m pip install --upgrade pip
 .\.venv315\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt
 .\.venv315\Scripts\python.exe run.py
-```
-
-If the launcher cannot find 3.15, use `py -0p` to locate your interpreter. On Linux or macOS use `python3.15 -m venv .venv315` and `.venv315/bin/python`.
-
-## Test and build
-
-```powershell
 .\.venv315\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv315\Scripts\python.exe -m pip install -r requirements-build.txt
 .\packaging\build-windows.ps1
 ```
 
-Nuitka produces a standalone directory in `build/run.dist`. The [Windows portable workflow](.github/workflows/windows-portable.yml) builds, smoke-tests and packages it on Windows x64. A supported C compiler is needed for building only. Keep the entire output directory together.
+Nuitka creates `build/run.dist/`. Keep the complete directory. The Windows workflow tests the copied standalone executable at 100%, 125% and 150% Qt scaling. Native Windows display and hardware testing remains part of user acceptance.
 
-Use `python run.py --capture screenshots/final` for interface captures. On headless Linux set `QT_QPA_PLATFORM=offscreen`. Native title bars depend on the operating system.
-
-## Project structure
-
-| Directory | Purpose |
-|---|---|
-| `src/sc4studio` | Qt interface, rendering, tracing, online services and reporting |
-| `assets` | Bundled icon data, original photos and theme artwork |
-| `snapshot` | Preserved original application reference |
-| `reporting-worker` | Undeployed Cloudflare Worker and loopback mock |
-| `tests` | Reference, UI and workflow tests |
-| `screenshots/final` | Qt interface captures |
-| `packaging` | Windows standalone build instructions |
-
-The original source and authoritative artwork remain preserved. The Python application has no dependency on the legacy C executable.
+See [RC validation](docs/RC-VALIDATION.md) for coverage and limitations. Source references and original artwork remain preserved in the repository.

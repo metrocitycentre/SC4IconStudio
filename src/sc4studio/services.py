@@ -17,6 +17,9 @@ class Settings:
     endpoint:str=''
     timeout:int=90
     report_endpoint:str=''
+    include_online:bool=True
+    selected_menu:str=''
+    selected_sub:str=''
     def __post_init__(self):
         if not self.output:self.output=default_output()
     @classmethod
@@ -31,11 +34,11 @@ class Settings:
         tmp=folder/'settings.tmp';tmp.write_text(json.dumps(asdict(self),indent=2),encoding='utf-8')
         tmp.replace(folder/'settings.json')
 def log_directory():
-    """Prefer a portable Logs folder, falling back to user configuration."""
+    """Use the writable application-data directory for diagnostics."""
     if os.environ.get('SC4_STUDIO_HOME'):
         candidates=[data_dir()/'Logs']
     else:
-        candidates=[Path(sys.argv[0]).resolve().parent/'Logs',data_dir()/'Logs']
+        candidates=[data_dir()/'Logs']
     for folder in candidates:
         try:
             folder.mkdir(parents=True,exist_ok=True)

@@ -41,22 +41,35 @@ jobs:
           --include-data-dir=assets/theme=assets/theme
           --include-data-dir=assets/easter-egg=assets/easter-egg
           --output-dir=build run.py
-      - name: Test standalone executable
+      - name: Test portable executable outside the workspace
         shell: pwsh
         env:
           QT_QPA_PLATFORM: offscreen
           SC4_STUDIO_HOME: ${{ runner.temp }}/sc4-standalone-test
         run: |
-          $result = Join-Path $env:RUNNER_TEMP 'smoke.json'
-          $process = Start-Process 'build/run.dist/SC4 Icon Studio.exe' -ArgumentList @('--smoke-test', $result) -Wait -PassThru
-          if (Test-Path "$result.error.txt") { Get-Content "$result.error.txt" }
-          if ($process.ExitCode -ne 0 -or !(Test-Path $result)) { throw "Standalone smoke test failed: exit $($process.ExitCode)" }
-          Get-Content $result
+          $portable = Join-Path $env:RUNNER_TEMP 'sc4-portable-rc'
+          Copy-Item 'build/run.dist' $portable -Recurse
+          $exe = Join-Path $portable 'SC4 Icon Studio.exe'
+          $oldPath = $env:PATH
+          try {
+            $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+            foreach ($scale in @('1','1.25','1.5')) {
+              $env:QT_SCALE_FACTOR = $scale
+              $result = Join-Path $env:RUNNER_TEMP "smoke-$scale.json"
+              $process = Start-Process $exe -ArgumentList @('--smoke-test', $result) -WorkingDirectory $env:RUNNER_TEMP -Wait -PassThru
+              if (Test-Path "$result.error.txt") { Get-Content "$result.error.txt"; throw "Qt exception in smoke test" }
+              if ($process.ExitCode -ne 0 -or !(Test-Path $result)) { throw "Standalone smoke failed at $scale" }
+              Get-Content $result
+            }
+          } finally {
+            $env:PATH = $oldPath
+            Remove-Item Env:QT_SCALE_FACTOR -ErrorAction SilentlyContinue
+          }
       - name: Package
         shell: pwsh
-        run: Compress-Archive -Path 'build/run.dist/*' -DestinationPath 'SC4IconStudio-v0.4.0-Windows-x64.zip'
+        run: Compress-Archive -Path 'build/run.dist/*' -DestinationPath 'SC4IconStudio-v0.4.0-RC-Windows-x64.zip'
       - uses: actions/upload-artifact@v4
         with:
-          name: SC4IconStudio-v0.4.0-Windows-x64
-          path: SC4IconStudio-v0.4.0-Windows-x64.zip
+          name: SC4IconStudio-v0.4.0-RC-Windows-x64
+          path: SC4IconStudio-v0.4.0-RC-Windows-x64.zip
           if-no-files-found: error

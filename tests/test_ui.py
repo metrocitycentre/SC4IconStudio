@@ -1,65 +1,118 @@
-"""Headless checks for the interactive Phase B prototype."""
-import os,sys,unittest
+"""Integrated Qt regression checks for the release candidate."""
+import os,sys,time,tempfile,unittest
 from pathlib import Path
+from unittest.mock import patch
 os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
 os.environ.setdefault('SC4_OFFLINE_TEST','1')
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
+from PySide6.QtCore import Qt,QPoint
 from PySide6.QtWidgets import QApplication
+from PySide6.QtTest import QTest
+from PIL import Image,ImageDraw
 from sc4studio.window import StudioWindow
 from sc4studio.engine import CATALOG,render
+from sc4studio.categories import CATEGORIES,palette_for
+from sc4studio.services import Settings
+from sc4studio.dialogs import EggWindow
 
-class PrototypeTests(unittest.TestCase):
+class UITests(unittest.TestCase):
     @classmethod
-    def setUpClass(cls):
-        cls.app=QApplication.instance() or QApplication([])
+    def setUpClass(cls):cls.app=QApplication.instance() or QApplication([])
     def setUp(self):
-        self.win=StudioWindow()
-        self.win.resize(1536,1024);self.win.show();self.app.processEvents()
+        self.tmp=tempfile.TemporaryDirectory()
+        self.env=patch.dict(os.environ,{'SC4_STUDIO_HOME':self.tmp.name});self.env.start()
+        self.w=StudioWindow();self.w.show();self.app.processEvents()
     def tearDown(self):
-        self.win.close();self.win.deleteLater();self.app.processEvents()
-    def test_pagination_and_search(self):
-        w=self.win
-        w.all.setChecked(True)
+        self.w.close();self.app.processEvents();self.env.stop();self.tmp.cleanup()
+    def wait(self,condition,timeout=5):
+        end=time.monotonic()+timeout
+        while not condition() and time.monotonic()<end:self.app.processEvents();time.sleep(.01)
+        self.assertTrue(condition())
+    def test_initial_and_pagination(self):
+        w=self.w
+        self.assertIsNone(w.palette_search.value());self.assertIsNone(w.current_image)
         self.assertEqual(len(w.results),len(CATALOG['names']))
-        self.assertEqual(sum(not b.isHidden() for b in w.tiles),15)
-        w.turn(1)
-        self.assertEqual(w.page_index,1)
-        w.search.setText('mountain')
-        self.assertEqual(w.page_index,0)
-        self.assertTrue(w.results)
-        self.assertTrue(all('mountain' in CATALOG['names'][i].casefold() for i in w.results))
-        w.search_clear()
-        self.assertEqual(len(w.results),len(CATALOG['names']))
-    def test_palette_controls_remain_enabled(self):
-        w=self.win
-        w.all.setChecked(True);w.main.setCurrentIndex(1)
-        self.assertTrue(w.main.isEnabled());self.assertTrue(w.subbox.isEnabled())
-        w.subbox.setCurrentIndex(1)
-        self.assertEqual(w.sub,0)
-        self.assertIsNotNone(w.preview.image)
-        self.assertEqual((w.preview.image.width(),w.preview.image.height()),render(1,0,w.icon).size)
-    def test_tabs_and_selection(self):
-        w=self.win
-        w.all.setChecked(True);w.select_tile(2)
-        self.assertEqual(w.icon,w.results[2])
-        for tab in (1,2,0):
-            w.switch(tab);self.app.processEvents()
-            self.assertEqual(w.page,tab)
-            self.assertTrue(w.tabs[tab].selected)
-        self.assertIsNotNone(w.preview.image)
-    def test_dialog_previews(self):
+        self.assertEqual(sum(not b.isHidden() for b in w.tiles),20)
+        w.turn(1);self.assertEqual(w.page_index,1)
+        w.search.setEditText('office building');self.assertEqual(w.page_index,0)
+        self.assertIn(CATALOG['names'].index('Office building'),w.results)
+        w.search.lineEdit().clear();self.assertEqual(len(w.results),len(CATALOG['names']))
+    def test_zoning_palette_independent_of_wealth(self):
+        w=self.w
+        for category,ring in [('Zoning Residential',1),('Zoning Commercial',5),('Zoning Industrial',6)]:
+            for wealth in ('Low Wealth','Medium Wealth','High Wealth'):
+                w.palette_search.restore(category,wealth)
+                m,s=w.palette_search.palette()
+                from sc4studio.engine import palette
+                self.assertEqual(palette(m,s),ring)
+                w.select_tile(0);self.assertIsNotNone(w.current_image)
+                self.assertEqual(w.current_image.tobytes(),render(m,s,w.icon).tobytes())
+        self.assertEqual(Settings.load().selected_menu,'Zoning Industrial')
+        self.assertEqual(Settings.load().selected_sub,'High Wealth')
+    def test_all_categories_have_valid_palettes(self):
+        for i,c in enumerate(CATEGORIES):
+            for j,_ in enumerate(c.submenus):
+                m,s=palette_for(i,j);self.assertTrue(0<=m<len(CATALOG['menus']))
+                self.assertTrue(0<=s<len(CATALOG['menus'][m]['submenus']))
+    def test_preview_interactions(self):
+        w=self.w;w.palette_search.restore('Civic','Police');w.select_tile(0)
+        self.assertEqual(w.preview_tabs.currentIndex(),0)
+        w.preview_tabs.setCurrentIndex(1);self.app.processEvents()
+        game=w.game;point=game.icon_rect().center().toPoint()
+        QTest.mouseMove(game,point);self.assertEqual(game.state(),3)
+        QTest.mousePress(game,Qt.MouseButton.LeftButton,pos=point);self.assertEqual(game.state(),2)
+        QTest.mouseRelease(game,Qt.MouseButton.LeftButton,pos=point)
+        w.disabled_demo.setChecked(True);self.assertEqual(game.state(),0)
+        w.reset_preview();self.assertEqual(game.state(),1)
+        self.assertIsNotNone(game.image)
+        self.assertFalse(game.grab().isNull())
+    def test_import_export(self):
+        w=self.w;w.tabs.setCurrentIndex(1);w.palette_import.restore('Zoning Industrial','Low Wealth')
+        path=Path(self.tmp.name)/'shape.png';im=Image.new('RGBA',(100,100));ImageDraw.Draw(im).rectangle((20,20,80,80),fill='white');im.save(path)
+        w.ipath.setText(str(path));w.import_file();self.wait(lambda:w.imported_image is not None)
+        w.trace_import();self.wait(lambda:w.traced is not None)
+        self.assertIsNotNone(w.current_image);w.keep.setChecked(True)
+        w.settings.output=self.tmp.name;w.save_png()
+        out=list(Path(self.tmp.name).glob('*.png'));self.assertEqual(len(out),2)
+        with Image.open(next(p for p in out if p!=path)) as exported:self.assertEqual(exported.size,(176,44))
+        w.delete_import();self.assertIsNone(w.current_image)
+    def test_candidates_selected_and_cached(self):
+        w=self.w;w.tabs.setCurrentIndex(2);w.palette_generate.restore('Civic','Police')
+        images=[]
+        for n in (20,30):
+            im=Image.new('RGB',(80,80),'white');ImageDraw.Draw(im).rectangle((n,10,60,65),fill='black');images.append(im)
+        w.candidates=images;w.candidate_box.set_candidates(images,None)
+        w.select_candidate(0);self.wait(lambda:0 in w.processed_candidates)
+        w.select_candidate(1);self.wait(lambda:1 in w.processed_candidates)
+        w.select_candidate(0);self.assertEqual(w.generated,w.processed_candidates[0])
+        self.assertIsNotNone(w.current_image)
+    def test_dialogs_and_egg(self):
         for name in ('Settings','About','Report a Problem'):
-            d=self.win.make_dialog(name);d.show();self.app.processEvents()
-            self.assertTrue(d.isVisible())
+            d=self.w.make_dialog(name);d.show();self.app.processEvents()
+            if name=='About':
+                egg=EggWindow(d);egg.show();self.app.processEvents()
+                QTest.mouseClick(egg,Qt.MouseButton.LeftButton);self.assertFalse(egg.isVisible())
             if name=='Report a Problem':
-                d.fields["Title *"].setText("Test");d.fields["Description *"].setPlainText("Test description");d.fields["Email *"].setText("test@example.com");d.stage(1);d.stage(2);self.assertFalse(d.next.isEnabled());d.stage(1);d.stage(0)
+                d.fields['Title *'].setText('Test');d.fields['Description *'].setPlainText('Description')
+                d.fields['Email *'].setText('test@example.com');d.stage(1);d.stage(2);self.assertFalse(d.next.isEnabled())
             d.close()
-    def test_six_original_egg_images_preserved(self):
-        from PIL import Image
-        paths=sorted((ROOT/'assets/easter-egg').glob('*.webp'))
-        self.assertEqual(len(paths),6)
-        for p in paths:
-            with Image.open(p) as im:self.assertGreater(im.width,0)
-
-if __name__=='__main__':unittest.main()
+    def test_status_priority(self):
+        s=self.w.status;s.message('Failure','error',.1);s.message('Success')
+        self.assertEqual(s.notice[1],'error')
+        time.sleep(.12);s.refresh();self.assertIsNone(s.notice)
+    def test_online_preference_persistence(self):
+        w=self.w;w.iconify_state='Available';w.update_online_indicator();w.online_toggle.setChecked(False)
+        self.assertFalse(Settings.load().include_online)
+        w.iconify_state='Unavailable';w.update_online_indicator();self.assertFalse(w.online_toggle.isEnabled())
+        w.iconify_state='Available';w.update_online_indicator();self.assertTrue(w.online_toggle.isEnabled())
+    def test_stale_search_ignored(self):
+        w=self.w;w.iconify_state='Available';w.settings.include_online=True
+        callbacks=[]
+        with patch.object(w,'task',side_effect=lambda fn,success,**kw:callbacks.append(success) or None):
+            w.search.setEditText('house');w.search_online()
+            w.search.setEditText('tree');w.search_online()
+            callbacks[0]([('test:house',{'license':'MIT'})])
+            self.assertNotIn('test:house',w.online_results)
+            callbacks[1]([('test:tree',{'license':'MIT'})])
+            self.assertIn('test:tree',w.online_results)

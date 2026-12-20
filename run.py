@@ -25,41 +25,50 @@ app.setApplicationName("SC4 Icon Studio")
 app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent/'assets/theme/mcc-studio.ico')))
 win=StudioWindow()
 if '--smoke-test' in sys.argv:
-    import json
-    from sc4studio.engine import CATALOG,render
+    import json,tempfile,time
+    from sc4studio.engine import CATALOG
+    from sc4studio.online import svg_sprite,process_candidate
+    from sc4studio.categories import CATEGORIES
     from sc4studio.tracing import trace_image
     from PIL import Image,ImageDraw
     image=Image.new('RGBA',(100,100));ImageDraw.Draw(image).rectangle((20,20,80,80),fill='white')
-    from sc4studio.online import svg_sprite,validate_endpoint
     assert len(svg_sprite(b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></svg>'))==3872
-    sprite,_=trace_image(image)
-    assert len(sprite)==3872 and render(1,1,0).size==(176,44)
-    assert len(CATALOG['names'])>=15 and win.current_image is not None
-    Path(sys.argv[sys.argv.index('--smoke-test')+1]).write_text(json.dumps({'status':'passed','python':sys.version,'icons':len(CATALOG['names'])}),encoding='utf-8')
-    sys.exit(0)
+    assert len(trace_image(image)[0])==3872 and len(process_candidate(image))==3872
+    win.show();app.processEvents()
+    assert len(win.tiles)==20 and len(win.results)==len(CATALOG['names'])
+    win.palette_search.restore('Zoning Commercial','High Wealth')
+    win.search.setEditText('Office');win.select_tile(0);app.processEvents()
+    assert win.current_image and win.current_image.size==(176,44)
+    win.preview_tabs.setCurrentIndex(1);win.game.set_disabled(True)
+    assert win.game.state()==0
+    win.reset_preview();assert win.game.state()==1
+    app.processEvents();assert not win.game.grab().isNull()
+    with tempfile.TemporaryDirectory() as folder:
+        win.settings.output=folder;win.save_png()
+        assert list(Path(folder).glob('*.png'))
+    win.tabs.setCurrentIndex(1);win.palette_import.restore('Zoning Industrial','Low Wealth')
+    win.tabs.setCurrentIndex(2);win.palette_generate.restore('Civic','Police')
+    win.candidates=[image];win.candidate_box.set_candidates(win.candidates,None);win.select_candidate(0)
+    deadline=time.monotonic()+10
+    while win.generated is None and time.monotonic()<deadline:app.processEvents();time.sleep(.01)
+    assert win.generated and win.current_image
+    win.tabs.setCurrentIndex(0)
+    for name in ('Settings','About','Report a Problem'):
+        d=win.make_dialog(name);assert d
+        if name=='About':assert d.egg_trigger
+        d.close()
+    Path(sys.argv[sys.argv.index('--smoke-test')+1]).write_text(json.dumps({'status':'passed','python':sys.version,'icons':len(CATALOG['names']),'page_size':20,'checks':['render','trace','export','preview','candidate','dialogs']}),encoding='utf-8')
+    win.close();sys.exit(0)
 if '--capture' in sys.argv:
     out=Path(sys.argv[sys.argv.index('--capture')+1]);out.mkdir(parents=True,exist_ok=True)
-    win.resize(1536,1024);win.show();app.processEvents()
-    win.grab().save(str(out/'01-choose.png'))
-    win.all.setChecked(True);win.select_tile(0);app.processEvents();win.grab().save(str(out/'02-library-15.png'))
-    win.switch(1);app.processEvents();win.grab().save(str(out/'03-import.png'))
-    win.switch(2);app.processEvents();win.grab().save(str(out/'04-generate.png'))
-    for name,file in [('Settings','06-settings.png'),('About','07-about.png'),('Report a Problem','08-report.png')]:
-        d=win.make_dialog(name);d.show();app.processEvents()
-        d.grab().save(str(out/file));d.close();app.processEvents()
-    from sc4studio.engine import CATALOG
-    win.switch(0);win.main.setCurrentIndex(1)
-    win.all.setChecked(True)
-    icon=CATALOG['names'].index('Apartment tower')
-    win.icon=icon;win.page_index=0;win.refresh();app.processEvents()
-    win.grab().save(str(out/'10-reference-layout.png'))
-    d=win.make_dialog('Report a Problem');d.show();app.processEvents()
-    d.fields["Title *"].setText("Example issue")
-    d.fields["Description *"].setPlainText("Example description for visual review.")
-    d.fields["Email *"].setText("example@example.com")
-    for stage in range(3):
-        d.stage(stage);app.processEvents();d.grab().save(str(out/f'09-report-stage-{stage+1}.png'))
-    d.close()
-    sys.exit(0)
+    win.resize(1440,940);win.show();app.processEvents()
+    win.grab().save(str(out/'01-search.png'))
+    win.palette_search.restore('Zoning Commercial','High Wealth');win.select_tile(0);app.processEvents()
+    win.preview_tabs.setCurrentIndex(1);app.processEvents();win.grab().save(str(out/'02-in-game.png'))
+    win.tabs.setCurrentIndex(1);app.processEvents();win.grab().save(str(out/'03-import.png'))
+    win.tabs.setCurrentIndex(2);app.processEvents();win.grab().save(str(out/'04-generate.png'))
+    for name,file in [('Settings','05-settings.png'),('About','06-about.png'),('Report a Problem','07-report.png')]:
+        d=win.make_dialog(name);d.show();app.processEvents();d.grab().save(str(out/file));d.close()
+    win.close();sys.exit(0)
 win.show()
 sys.exit(app.exec())

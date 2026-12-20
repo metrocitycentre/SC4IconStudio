@@ -49,7 +49,8 @@ class OnlineTests(unittest.TestCase):
             def fake(url,**kw):
                 return json.dumps(collections if url.endswith('/collections') else search).encode(),{}
             with patch('sc4studio.online.request',side_effect=fake) as call:
-                self.assertEqual([x[0] for x in service.search('home')],['mdi:home','other:home'])
+                self.assertEqual([x[0] for x in service.search('home')],['mdi:home','other:home','bad:home'])
+                self.assertEqual(service.metadata('mdi:home')['license'],'Apache-2.0')
                 service.search('home');self.assertEqual(call.call_count,2)
     def test_credentials_are_scoped(self):
         a=Credentials('custom','https://example.com/a');b=Credentials('custom','https://example.com/b')
@@ -61,3 +62,34 @@ class OnlineTests(unittest.TestCase):
     def test_multicolour_svg_rejected(self):
         svg=b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect fill="#f00" width="12" height="12"/><circle fill="#00f" cx="16" cy="16" r="4"/></svg>'
         with self.assertRaises(ValueError):svg_sprite(svg)
+
+class CandidateProviderTests(unittest.TestCase):
+    def test_multiple_candidates_one_request(self):
+        import base64
+        from sc4studio.online import process_candidate
+        im=Image.new('RGB',(32,32),'white');ImageDraw.Draw(im).rectangle((6,6,25,25),fill='black')
+        data=io.BytesIO();im.save(data,format='PNG')
+        payload=json.dumps({'images':[base64.b64encode(data.getvalue()).decode()]*3}).encode()
+        cfg=Settings(provider='custom',endpoint='https://example.com/generate')
+        with patch('sc4studio.online.request',return_value=(payload,{})) as call:
+            candidates=Generator().generate_raw(cfg,'house','Zoning',None,None)
+            self.assertEqual(len(candidates),3);self.assertEqual(call.call_count,1)
+            self.assertEqual(len(process_candidate(candidates[2])),3872)
+    def test_invalid_candidate_response(self):
+        cfg=Settings(provider='custom',endpoint='https://example.com/generate')
+        with patch('sc4studio.online.request',return_value=(b'{"images":[]}',{})):
+            with self.assertRaisesRegex(ValueError,'Invalid candidate'):Generator().generate_raw(cfg,'house','menu',None,None)
+    def test_classic_cooldown_prevents_second_request(self):
+        im=Image.new('RGB',(32,32),'white');ImageDraw.Draw(im).rectangle((6,6,25,25),fill='black')
+        buf=io.BytesIO();im.save(buf,format='PNG');g=Generator();cfg=Settings()
+        with patch('sc4studio.online.request',return_value=(buf.getvalue(),{})) as call:
+            g.generate_raw(cfg,'house','menu',None,None)
+            self.assertGreater(g.cooldown(cfg),0)
+            with self.assertRaisesRegex(RuntimeError,'45 seconds'):g.generate_raw(cfg,'house','menu',None,None)
+            self.assertEqual(call.call_count,1)
+    def test_network_timeout(self):
+        import urllib.error
+        with patch('sc4studio.online.urllib.request.build_opener') as opener:
+            opener.return_value.open.side_effect=urllib.error.URLError('secret-url')
+            with self.assertRaisesRegex(RuntimeError,'unavailable') as cm:request('https://example.com/private')
+            self.assertNotIn('secret-url',str(cm.exception))
