@@ -55,6 +55,7 @@ jobs:
             $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
             foreach ($scale in @('1','1.25','1.5')) {
               $env:QT_SCALE_FACTOR = $scale
+              $env:SC4_STUDIO_HOME = Join-Path $env:RUNNER_TEMP "sc4-standalone-test-$scale"
               $result = Join-Path $env:RUNNER_TEMP "smoke-$scale.json"
               $process = Start-Process $exe -ArgumentList @('--smoke-test', $result) -WorkingDirectory $env:RUNNER_TEMP -Wait -PassThru
               if (Test-Path "$result.error.txt") { Get-Content "$result.error.txt"; throw "Qt exception in smoke test" }
