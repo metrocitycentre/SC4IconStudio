@@ -30,6 +30,7 @@ def request(url,*,data=None,headers=None,timeout=20,task=None,limit=MAX_BYTES,me
             log.info('HTTP response status=%s bytes=%s',r.status,size)
             return b''.join(chunks),r.headers
     except urllib.error.HTTPError as e:
+        e.close()
         log.warning('HTTP failure status=%s',e.code)
         if e.code==429:raise RuntimeError('Service rate limit reached. Wait before retrying.') from None
         if e.code in (401,403):raise RuntimeError('Service denied access. Check credentials or availability.') from None
