@@ -30,7 +30,7 @@ jobs:
         env:
           PYTHONPATH: src
         run: >-
-          python -m nuitka --standalone --enable-plugin=pyside6
+          python -m nuitka --standalone --lto=no --enable-plugin=pyside6
           --assume-yes-for-downloads --windows-console-mode=disable
           --windows-icon-from-ico=assets/theme/mcc-studio.ico
           --windows-company-name="The Regional Municipality of Metropolitan City Centre"
@@ -49,7 +49,8 @@ jobs:
         run: |
           $result = Join-Path $env:RUNNER_TEMP 'smoke.json'
           $process = Start-Process 'build/run.dist/SC4 Icon Studio.exe' -ArgumentList @('--smoke-test', $result) -Wait -PassThru
-          if ($process.ExitCode -ne 0 -or !(Test-Path $result)) { throw 'Standalone smoke test failed' }
+          if (Test-Path "$result.error.txt") { Get-Content "$result.error.txt" }
+          if ($process.ExitCode -ne 0 -or !(Test-Path $result)) { throw "Standalone smoke test failed: exit $($process.ExitCode)" }
           Get-Content $result
       - name: Package
         shell: pwsh

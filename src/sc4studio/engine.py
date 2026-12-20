@@ -17,7 +17,7 @@ CATALOG = json.loads((ICONS / "catalog.json").read_text())
 BACKGROUND = (ICONS / "background.rgba").read_bytes()
 RINGS = [(ICONS / (n + ".rgba")).read_bytes() for n in
          ("ring0","ring1","ring2","ring3","ring4","ringCommercial","ringIndustrial")]
-SPRITES = (ICONS / "sprites.bin").read_bytes()
+SPRITES = (ICONS / "sprites.dat").read_bytes()
 
 def over(dst, src):
     a, b = src[3], dst[3]

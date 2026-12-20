@@ -1,5 +1,16 @@
 from pathlib import Path
-import sys,os
+import sys,os,traceback
+def startup_error(kind,value,tb):
+    message=''.join(traceback.format_exception(kind,value,tb))
+    if '--smoke-test' in sys.argv:
+        target=Path(sys.argv[sys.argv.index('--smoke-test')+1]+'.error.txt')
+    else:
+        target=Path(os.environ.get('LOCALAPPDATA',str(Path.home()/'.config')))/'SC4 Icon Studio'/'startup-error.txt'
+    try:
+        target.parent.mkdir(parents=True,exist_ok=True);target.write_text(message,encoding='utf-8')
+    except OSError:pass
+    sys.__excepthook__(kind,value,tb)
+sys.excepthook=startup_error
 sys.path.insert(0,str(Path(__file__).resolve().parent/'src'))
 from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QFont, QIcon

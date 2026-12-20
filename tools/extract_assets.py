@@ -19,7 +19,7 @@ for n in ['background','ring0','ring1','ring2','ring3','ring4','ringCommercial',
 s=(SRC/'sprites.h').read_text()
 names=re.findall(r'"([^"]+)"',s.splitlines()[0])
 b=array(s,'sprites');assert len(b)==len(names)*3872,(len(b),len(names))
-(ROOT/'assets/icons/sprites.bin').write_bytes(b)
+(ROOT/'assets/icons/sprites.dat').write_bytes(b)
 c=(SRC/'catalog.h').read_text()
 subs={}
 for i,body in re.findall(r'static const Sub sub(\d+)\[\]=\{(.*?)\};',c,re.S):
