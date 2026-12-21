@@ -1,7 +1,7 @@
 name: Windows portable
 on:
   push:
-    branches: [main]
+    branches: [main, refinement/draw-workspace-toolbar]
   workflow_dispatch:
 permissions:
   contents: read

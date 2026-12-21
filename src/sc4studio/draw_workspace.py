@@ -104,14 +104,19 @@ class ResponsiveToolbar(QWidget):
         for w in widgets:row.addWidget(w)
         group.setSizePolicy(QSizePolicy.Policy.Fixed,QSizePolicy.Policy.Fixed)
         self.groups.append(group);self.arrange()
+    def refresh(self):
+        # Visibility changes (notably Actual Size) can change a group's width
+        # without a resize event on the toolbar itself.
+        QTimer.singleShot(0,self.arrange)
     def arrange(self):
         if not self.groups:return
         width=max(self.width(),1);lines=[[]];used=0
         for group in self.groups:
+            group.layout().invalidate()
             w=group.sizeHint().width()+5
             if used and used+w>width:lines.append([]);used=0
             lines[-1].append(group);used+=w
-        key=tuple(len(line) for line in lines)
+        key=tuple(tuple(self.groups.index(group) for group in line) for line in lines)
         if key==self.placement:return
         self.placement=key
         for group in self.groups:
@@ -152,8 +157,10 @@ class DrawingWorkspace(QWidget):
         outer=QVBoxLayout(self);outer.setContentsMargins(8,5,8,5);outer.setSpacing(5)
         self.toolbar=ResponsiveToolbar();outer.addWidget(self.toolbar)
         filebox=QWidget();fr=QHBoxLayout(filebox);fr.setContentsMargins(0,0,0,0);fr.setSpacing(3)
-        fileicon=QLabel();fileicon.setPixmap(command_icon('File').pixmap(22,22));fr.addWidget(fileicon)
-        self.file=QToolButton();self.file.setText('Drawing file ▾');self.file.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.file=QToolButton();self.file.setText('Drawing file')
+        self.file.setIcon(command_icon('File'));self.file.setIconSize(QSize(22,22))
+        self.file.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.file.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.file.setToolTip(TOOLTIPS['Drawing file'])
         menu=QMenu(self);menu.setToolTipsVisible(True)
         for label,fn in [('New Drawing',self.new),('Open Drawing',self.open),('Save Drawing',self.save),('Save Drawing As',lambda:self.save(True)),('Import SVG',lambda:self.import_art(False)),('Add PNG reference',lambda:self.import_art(True))]:
@@ -186,10 +193,17 @@ class DrawingWorkspace(QWidget):
         self.actual=QCheckBox('Actual Size');self.colour=QCheckBox('Preserve Colours')
         for w in (self.grid,self.snap,self.guide,self.actual,self.colour):w.setToolTip(TOOLTIPS[w.text()])
         self.actual_image=QLabel();self.actual_image.setFixedSize(48,48);self.actual_image.hide()
-        self.toolbar.add_group([self.grid,self.snap,self.guide,self.actual,self.colour,self.actual_image])
+        # Options may wrap individually on a narrow window. Keep the actual-size
+        # image with its checkbox so it never becomes detached from the option.
+        self.toolbar.add_group([self.grid])
+        self.toolbar.add_group([self.snap],False)
+        self.toolbar.add_group([self.guide],False)
+        self.toolbar.add_group([self.actual,self.actual_image],False)
+        self.toolbar.add_group([self.colour],False)
         self.grid.toggled.connect(lambda v:self.guide_set('grid',v));self.snap.toggled.connect(lambda v:self.guide_set('snap',v))
         self.guide.toggled.connect(lambda v:self.guide_set('guide',v))
         self.colour.toggled.connect(self.mode_change);self.actual.toggled.connect(self.actual_image.setVisible)
+        self.actual.toggled.connect(self.toolbar.refresh)
         self.splitter=QSplitter(Qt.Orientation.Horizontal);self.splitter.setChildrenCollapsible(False)
         outer.addWidget(self.splitter,1)
         self.view.setMinimumWidth(220);self.splitter.addWidget(self.view)
@@ -327,8 +341,14 @@ class DrawingWorkspace(QWidget):
                 for btn,k in [(self.fillbtn,'fill'),(self.strokebtn,'stroke')]:btn.setStyleSheet('background:'+r[k]+';color:#202020')
             self.commands['Clear'].setEnabled(bool(self.document.data['objects']))
             self.commands['Fit Icon'].setEnabled(any(r['visible'] and 'png' not in r for r in self.document.data['objects']))
+            order=[r['id'] for r in self.document.data['objects']]
+            index=order.index(ids[0]) if len(ids)==1 and ids[0] in order else None
             for key,button in self.object_buttons.items():
-                button.setEnabled(bool(ids) if key != 'Lock' else bool(ids or self.locked_selection))
+                enabled=bool(ids)
+                if key in ('Front','Forward'):enabled=index is not None and index<len(order)-1
+                elif key in ('Back','Backward'):enabled=index is not None and index>0
+                elif key=='Lock':enabled=bool(ids or self.locked_selection)
+                button.setEnabled(enabled)
             with QSignalBlocker(self.colour):self.colour.setChecked(self.document.data['mode']=='colour')
         finally:self.syncing=False
     def list_select(self):
