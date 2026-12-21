@@ -10,7 +10,7 @@ $build = Join-Path ([IO.Path]::GetTempPath()) ('sc4-nuitka-' + [guid]::NewGuid()
 New-Item -ItemType Directory -Force $build, $out | Out-Null
 $env:PYTHONPATH = 'src'
 $argsList = @('-m','nuitka','--standalone','--lto=no','--msvc=latest',
-    '--enable-plugin=pyside6','--windows-console-mode=disable',
+    '--assume-yes-for-downloads','--enable-plugin=pyside6','--windows-console-mode=disable',
     '--windows-icon-from-ico=assets/theme/mcc-studio.ico',
     '--windows-company-name=The Regional Municipality of Metropolitan City Centre',
     '--windows-product-name=SC4 Icon Studio','--windows-file-version=0.4.0.0',
