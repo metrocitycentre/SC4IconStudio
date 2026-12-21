@@ -10,7 +10,7 @@ py -3.15 -m venv .venv
 .\packaging\build-windows.ps1 -Python .\.venv\Scripts\python.exe -OutputRoot dist-release
 ```
 
-Nuitka builds a standalone directory with MSVC. No UPX, one-file launcher or executable packer is used. A fresh temporary build directory prevents stale files entering the ZIP. The packaging script checks PE architecture, rejects unexpected executables and scripts, tests ZIP integrity and writes SHA-256 hashes. It also creates the independent source ZIP from an explicit allowlist. The XML build report stays outside the distribution.
+Nuitka builds a one-file executable with MSVC. Its bootstrap extracts the bundled runtime and assets to a temporary directory at launch. UPX is not used. One-file extraction can increase startup time and may trigger additional antivirus scrutiny. A fresh temporary build directory prevents stale files entering the ZIP. The packaging script checks PE architecture, tests ZIP integrity and writes SHA-256 hashes. It also creates the independent source ZIP from an explicit allowlist. The XML build report stays outside the distribution.
 
 The Windows workflow runs the compiled executable at three Qt scale factors, scans the release locally with Defender when available, and publishes the two ZIPs and hash manifest separately. A valid code-signing certificate is required for Authenticode signing. No certificate or private key is included.
 
@@ -21,3 +21,5 @@ dependency is not bundled. Packaging checks the Python runtime and required
 Qt plugins explicitly. CI launches with a system-only PATH and without
 Python or Qt environment overrides. This does not replace testing on clean
 Windows 10 and Windows 11 desktops.
+
+The EXE contains the application, CPython runtime, Qt libraries and plugins, Python extension modules and application assets. CI launches the packaged EXE with a system-only PATH and without Python or Qt environment overrides. This does not replace testing on clean Windows 10 and Windows 11 desktops.

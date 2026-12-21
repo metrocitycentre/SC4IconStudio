@@ -8,9 +8,12 @@ from pathlib import Path
 import json
 from PIL import Image, ImageDraw
 import sys
-ROOT = Path(__file__).resolve().parents[2]
-if (Path(sys.argv[0]).resolve().parent / "assets/icons").is_dir():
-    ROOT = Path(sys.argv[0]).resolve().parent
+if getattr(sys, "_sc4_studio_bundle_root", None):
+    ROOT = Path(sys._sc4_studio_bundle_root)
+else:
+    ROOT = Path(__file__).resolve().parents[2]
+    if (Path(sys.argv[0]).resolve().parent / "assets/icons").is_dir():
+        ROOT = Path(sys.argv[0]).resolve().parent
 ASSETS = ROOT / "assets"
 ICONS = ASSETS / "icons"
 CATALOG = json.loads((ICONS / "catalog.json").read_text())

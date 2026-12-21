@@ -6,7 +6,7 @@ This is a release candidate for user acceptance testing.
 
 ## Windows portable build
 
-Download **SC4IconStudio-v0.4.0-RC-Windows-x64** from the [Windows portable workflow](https://github.com/metrocitycentre/SC4IconStudio/actions/workflows/windows-portable.yml). Open the latest successful run and download its artifact. Extract the artifact, then the contained ZIP. Keep the entire extracted directory together and run **SC4 Icon Studio.exe**. No Python, Qt, installer or administrator access is required. Windows may warn about an unsigned executable.
+Download **SC4-Icon-Studio-v0.4.0-RC-EXE** from the [Windows portable workflow](https://github.com/metrocitycentre/SC4IconStudio/actions/workflows/windows-portable.yml). Extract the GitHub artifact and run **SC4 Icon Studio.exe**. The Windows ZIP also contains the single EXE and user guide. No Python, Qt, installer or administrator access is required. Windows may warn about an unsigned executable.
 
 ## Using the studio
 
@@ -41,7 +41,7 @@ py -3.15 -m venv .venv315
 .\packaging\build-windows.ps1
 ```
 
-Nuitka creates `build/run.dist/`. Keep the complete directory. The Windows workflow tests the copied standalone executable at 100%, 125% and 150% Qt scaling. Native Windows display and hardware testing remains part of user acceptance.
+Nuitka creates a single bundled executable that extracts its runtime to a temporary directory at launch. The Windows workflow tests the packaged executable at 100%, 125% and 150% Qt scaling. Native Windows display and hardware testing remains part of user acceptance.
 
 See [RC validation](docs/RC-VALIDATION.md) for coverage and limitations. Source references and original artwork remain preserved in the repository.
 

@@ -43,10 +43,13 @@ def label(text,muted=False):
 class MetroDialog(QDialog):
     def __init__(self,parent,title,subtitle):
         super().__init__(parent);self.setWindowTitle(title);self.setWindowIcon(QIcon(str(ICON)))
-        self.setStyleSheet(STYLE+'QDialog, QScrollArea { background: #06152B; }')
+        self.setStyleSheet(STYLE+'''
+            QDialog, QScrollArea, QScrollArea > QWidget,
+            QWidget#metroDialogBody, QWidget#metroDialogFooter { background: #06152B; }
+        ''')
         self.outer=QVBoxLayout(self);self.outer.setContentsMargins(0,0,0,0);self.outer.setSpacing(0)
         self.outer.addWidget(DialogBanner(title,subtitle))
-        self.body=QWidget();self.content=QVBoxLayout(self.body)
+        self.body=QWidget();self.body.setObjectName('metroDialogBody');self.content=QVBoxLayout(self.body)
         self.content.setContentsMargins(24,18,24,18);self.content.setSpacing(12)
         self.outer.addWidget(self.body)
 
@@ -117,7 +120,32 @@ def settings(parent):
     endpoint.editingFinished.connect(load_key)
     load_key()
     c.addWidget(key)
-    timeout=QSpinBox();timeout.setRange(15,300);timeout.setSuffix(' seconds');timeout.setValue(draft.timeout)
+    timeout=QSpinBox();timeout.setObjectName('generationTimeout')
+    timeout.setRange(15,300);timeout.setSuffix(' seconds');timeout.setValue(draft.timeout)
+    plus=(ASSETS/'theme/spin-plus.svg').as_posix()
+    minus=(ASSETS/'theme/spin-minus.svg').as_posix()
+    timeout.setStyleSheet(f'''
+        QSpinBox#generationTimeout {{ padding-right: 34px; min-height: 30px; }}
+        QSpinBox#generationTimeout::up-button, QSpinBox#generationTimeout::down-button {{
+            subcontrol-origin: border; width: 27px; background: #214968;
+            border-left: 1px solid #5686B5;
+        }}
+        QSpinBox#generationTimeout::up-button {{
+            subcontrol-position: top right; border-top-right-radius: 5px;
+            border-bottom: 1px solid #5686B5;
+        }}
+        QSpinBox#generationTimeout::down-button {{
+            subcontrol-position: bottom right; border-bottom-right-radius: 5px;
+        }}
+        QSpinBox#generationTimeout::up-button:hover, QSpinBox#generationTimeout::down-button:hover {{
+            background: #006DB8;
+        }}
+        QSpinBox#generationTimeout::up-button:pressed, QSpinBox#generationTimeout::down-button:pressed {{
+            background: #008CFF;
+        }}
+        QSpinBox#generationTimeout::up-arrow {{ image: url("{plus}"); width: 14px; height: 14px; }}
+        QSpinBox#generationTimeout::down-arrow {{ image: url("{minus}"); width: 14px; height: 14px; }}
+    ''')
     row=QHBoxLayout();row.addWidget(label('Generation timeout'));row.addWidget(timeout);c.addLayout(row)
     status=label(parent.ai_state,True);c.addWidget(status)
     def read_draft():
@@ -154,7 +182,8 @@ def settings(parent):
         draft.icon_template=template.currentData();draft.output=output.text().strip();draft.logging=log.isChecked()
         if parent.apply_settings(draft):d.accept()
     row.addWidget(button('Save',save));row.addWidget(button('Cancel',d.reject))
-    footer=QWidget();footer.setLayout(row);row.setContentsMargins(24,10,24,14);d.outer.addWidget(footer)
+    footer=QWidget();footer.setObjectName('metroDialogFooter')
+    footer.setLayout(row);row.setContentsMargins(24,10,24,14);d.outer.addWidget(footer)
     return d
 
 def about(parent):

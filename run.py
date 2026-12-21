@@ -1,5 +1,8 @@
 from pathlib import Path
 import sys,os,traceback
+# Nuitka extracts one-file resources beside the entry module. The launcher
+# path in sys.argv[0] can instead point at the original executable.
+sys._sc4_studio_bundle_root = str(Path(__file__).resolve().parent)
 def startup_error(kind,value,tb):
     message=''.join(traceback.format_exception(kind,value,tb))
     if '--smoke-test' in sys.argv:

@@ -74,14 +74,44 @@ def inspect_pe(data):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--standalone', type=Path, required=True)
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--standalone', type=Path)
+    mode.add_argument('--onefile', type=Path)
     ap.add_argument('--output', type=Path, required=True)
     args = ap.parse_args()
-    dist, out = args.standalone.resolve(), args.output.resolve()
+    out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    exe = dist / EXE
+    if args.onefile:
+        exe = args.onefile.resolve()
+        files = [exe]
+        pairs = [(EXE, exe.read_bytes())]
+    else:
+        dist = args.standalone.resolve()
+        exe = dist / EXE
+        files = [p for p in dist.rglob('*') if p.is_file()]
+        pairs = [(p.relative_to(dist).as_posix(), p.read_bytes()) for p in files]
     sections = inspect_pe(exe.read_bytes())
-    files = [p for p in dist.rglob('*') if p.is_file()]
+    if args.onefile and exe.name != EXE:
+        raise ValueError('Unexpected one-file executable name')
+    if not args.onefile:
+        validate_standalone(dist, exe, files)
+    else:
+        # The embedded payload is verified by launching the extracted EXE in CI.
+        shutil.copy2(exe, out / EXE)
+    source = out / 'SC4-Icon-Studio-v0.4.0-RC-Source.zip'
+    binary = out / 'SC4-Icon-Studio-v0.4.0-RC-Win64.zip'
+    write_zip(source, [(p.relative_to(ROOT).as_posix(), p.read_bytes()) for p in source_files()])
+    pairs.append(('User Guide.md', (ROOT / 'docs/USER-GUIDE.md').read_bytes()))
+    write_zip(binary, pairs)
+    manifest = {'version': '0.4.0 RC', 'packaging': 'nuitka-onefile' if args.onefile else 'nuitka-standalone',
+                'executable': EXE, 'executable_sha256': digest(exe.read_bytes()),
+                'pe_sections': sections, 'source_sha256': digest(source.read_bytes()),
+                'windows_zip_sha256': digest(binary.read_bytes()),
+                'files': [{'path': n, 'sha256': digest(d)} for n, d in sorted(pairs)]}
+    (out / 'SHA256-MANIFEST.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
+    print(json.dumps({k:v for k,v in manifest.items() if k != 'files'}, indent=2))
+
+def validate_standalone(dist, exe, files):
     forbidden = {'.py', '.pyc', '.pyo', '.pdb', '.bat', '.cmd', '.ps1', '.msi', '.scr', '.com', '.key', '.pfx'}
     bad = [str(p.relative_to(dist)) for p in files if p.suffix.lower() in forbidden
            or (p.suffix.lower() == '.exe' and p != exe)]
@@ -96,18 +126,6 @@ def main():
                      'PySide6/qt-plugins/imageformats/qsvg.dll']:
         if required.lower() not in names:
             raise ValueError('Missing runtime file: ' + required)
-    source = out / 'SC4-Icon-Studio-v0.4.0-RC-Source.zip'
-    binary = out / 'SC4-Icon-Studio-v0.4.0-RC-Win64.zip'
-    write_zip(source, [(p.relative_to(ROOT).as_posix(), p.read_bytes()) for p in source_files()])
-    pairs = [(p.relative_to(dist).as_posix(), p.read_bytes()) for p in files]
-    pairs.append(('User Guide.md', (ROOT / 'docs/USER-GUIDE.md').read_bytes()))
-    write_zip(binary, pairs)
-    manifest = {'version': '0.4.0 RC', 'executable': EXE, 'executable_sha256': digest(exe.read_bytes()),
-                'pe_sections': sections, 'source_sha256': digest(source.read_bytes()),
-                'windows_zip_sha256': digest(binary.read_bytes()),
-                'files': [{'path': n, 'sha256': digest(d)} for n, d in sorted(pairs)]}
-    (out / 'SHA256-MANIFEST.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
-    print(json.dumps({k:v for k,v in manifest.items() if k != 'files'}, indent=2))
 
 if __name__ == '__main__':
     main()
