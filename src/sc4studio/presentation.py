@@ -125,9 +125,11 @@ class StatusBar(QWidget):
         row=QHBoxLayout(self);row.setContentsMargins(8,2,12,2);row.setSpacing(14)
         self.activity=ChainActivity();row.addWidget(self.activity)
         self.text=QLabel('READY');row.addWidget(self.text,1)
+        self.service=QLabel('');self.service.setStyleSheet('color:'+MUTED);row.addWidget(self.service)
         row.addWidget(QLabel('SC4 Icon Studio  |  v0.4.0 RC'))
         self.clock=QTimer(self);self.clock.setInterval(250);self.clock.timeout.connect(self.refresh);self.clock.start()
         self.refresh()
+    def set_service(self,message):self.service.setText(message)
     def begin(self,key,message):self.tokens[key]=message;self.refresh()
     def end(self,key):self.tokens.pop(key,None);self.refresh()
     def message(self,message,level='success',seconds=5):

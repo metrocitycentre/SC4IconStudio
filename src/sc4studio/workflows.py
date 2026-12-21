@@ -4,7 +4,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt,QTimer
 from PySide6.QtWidgets import QFileDialog,QMessageBox
 from .services import Settings,Task,configure_logging
-from .online import Generator,process_candidate
+from .online import Generator,processed_artwork
 from .credentials import Credentials
 from .categories import palette_for,CATEGORIES
 from .engine import render,render_sprite,CATALOG
@@ -18,11 +18,11 @@ class Workflows:
         self.generator=Generator();self.tasks=set();self.ai_state='Not checked'
         self.provider_ready=False;self.generating=False;self.generation_task=None;self._cooldown_notice=False;self.ai_check_revision=0
         self.imported_image=self.traced=self.colours=None
-        self.candidates=[];self.processed_candidates={};self.processing_candidates=set();self.selected_candidate=None
-        self.generated=None;self.current_image=None;self.closing=False;self.generation_revision=0;self.import_revision=0
+        self.generated_original=None;self.generated=None;self.generated_colours=None;self.generated_colour_mode=False;self.current_image=None;self.closing=False;self.generation_revision=0;self.import_revision=0
         self.keep.toggled.connect(lambda _:self.refresh_preview())
         self.palette_import.changed.connect(self.refresh_preview)
         self.palette_generate.changed.connect(self.refresh_preview)
+        self.palette_draw.changed.connect(self.refresh_preview)
         self.prompt.textChanged.connect(self.clear_generated)
         self.cooldown_timer=QTimer(self);self.cooldown_timer.setInterval(1000)
         self.cooldown_timer.timeout.connect(self.update_generate_state);self.cooldown_timer.start()
@@ -71,10 +71,10 @@ class Workflows:
         if not hasattr(self,'generate_button'):return
         wait=self.generator.cooldown(self.settings)
         valid=self.palette_generate.value() is not None
-        self.generate_button.setEnabled(self.provider_ready and not self.generating and valid and len(self.candidates)<3 and wait<=0)
-        self.generate_button.setText('Generate · 1 request' if not wait else 'Please wait')
+        self.generate_button.setEnabled(self.provider_ready and not self.generating and valid and wait<=0)
+        self.generate_button.setText('Generate' if not wait else 'Please wait')
         self.cancel_generate.setVisible(self.generating)
-        self.clear_candidates.setEnabled(bool(self.candidates) and not self.generating)
+        self.clear_candidates.setEnabled(self.generated_original is not None and not self.generating)
         if wait and not self.generating and self._cooldown_notice!=True:
             self._cooldown_notice=True;self.status.condition('cooldown','Please wait before generating a new image.')
         if not wait and self._cooldown_notice:
@@ -91,13 +91,13 @@ class Workflows:
             elif self.page==1:
                 pal=self.palette_import.palette()
                 if pal and self.traced:im=render_sprite(*pal,self.traced,self.colours if self.keep.isChecked() else None)
-            elif self.page==2:
+            elif self.page==3:
                 pal=self.palette_generate.palette()
-                if pal and self.generated:im=render_sprite(*pal,self.generated)
+                if pal and self.generated:im=render_sprite(*pal,self.generated,self.generated_colours if self.generated_colour_mode else None)
         except (ValueError,IndexError) as e:
             self.log.warning('Preview failed type=%s',type(e).__name__);self.status_message('Preview failed','error')
         self.current_image=im;self.preview.set_image(im);self.game.set_image(im)
-        selector=(self.palette_search,self.palette_import,self.palette_generate)[self.page]
+        selector=(self.palette_search,self.palette_import,self.palette_draw,self.palette_generate)[self.page]
         pal=selector.palette()
         if pal!=getattr(self,'_game_palette',None):
             self._game_palette=pal;self.game.set_context(pal)
@@ -130,57 +130,56 @@ class Workflows:
     def clear_generated(self,*_):
         self.generation_revision+=1
         if self.generation_task:self.generation_task.cancel()
-        self.candidates=[];self.processed_candidates={};self.processing_candidates=set();self.selected_candidate=None;self.generated=None
-        self.candidate_box.set_candidates([],None)
-        if self.page==2:self.refresh_preview()
+        self.generated_original=self.generated=self.generated_colours=None
+        self.gen_original.setText('No image');self.gen_trace.setText('No trace')
+        self.gen_original.setChecked(False);self.gen_trace.setChecked(False)
+        self.gen_original.setEnabled(False);self.gen_trace.setEnabled(False);self.gen_keep.setEnabled(False)
+        if self.page==3:self.refresh_preview()
+        self.update_generate_state()
+    def select_generated_mode(self,keep):
+        if self.generated is None:return
+        self.generated_colour_mode=bool(keep)
+        from PySide6.QtCore import QSignalBlocker
+        with QSignalBlocker(self.gen_keep):self.gen_keep.setChecked(bool(keep))
+        self.gen_original.setChecked(bool(keep));self.gen_trace.setChecked(not keep)
+        if self.page==3:self.refresh_preview()
     def cancel_generation(self):
         if self.generation_task:self.generation_task.cancel()
         self.status_message('Generation cancelled')
     def generate_icon(self):
-        if self.generating or not self.provider_ready or not self.palette_generate.value() or len(self.candidates)>=3:return
+        if self.generating or not self.provider_ready or self.generator.cooldown(self.settings)>0:return
         prompt=self.prompt.text().strip()
         if not prompt:QMessageBox.information(self,'Generate','Enter a description of the icon.');return
         cfg=Settings(**vars(self.settings));m,s=self.palette_generate.value()
         menu=CATEGORIES[m].name
         try:secret=Credentials(cfg.provider,cfg.endpoint).read() if cfg.provider=='custom' or cfg.pollinations_mode=='key' else ''
-        except OSError: self.status_message('Credential Manager unavailable','error');return
+        except OSError:self.status_message('Credential Manager unavailable','error');return
         self.generating=True;rev=self.generation_revision;self.update_generate_state()
-        def done(images):
+        def work(t):
+            image=self.generator.generate_raw(cfg,prompt,menu,secret,t)[0]
+            t.check();sprite,colours=processed_artwork(image)
+            return image,sprite,colours
+        def done(result):
             if rev!=self.generation_revision:return
-            # A provider may return several candidates in one explicitly requested response.
-            room=3-len(self.candidates);self.candidates.extend(images[:room])
-            self.candidate_box.set_candidates(self.candidates,self.selected_candidate)
-            self.log.info('Generation returned candidates=%d',len(images))
-            if self.selected_candidate is None and self.candidates:self.select_candidate(0)
-            self.status_message('Candidate images ready')
+            image,self.generated,self.generated_colours=result;self.generated_original=image
+            self.gen_original.setEnabled(True);self.gen_trace.setEnabled(True);self.gen_keep.setEnabled(True)
+            self.gen_original.setPixmap(pil_pixmap(image))
+            self.gen_trace.setPixmap(pil_pixmap(sprite_preview(self.generated)))
+            self.select_generated_mode(self.gen_keep.isChecked())
+            self.status_message('Generated icon ready')
         def end():
             self.generating=False;self.generation_task=None;self.update_generate_state()
-        self.generation_task=self.task(lambda t:self.generator.generate_raw(cfg,prompt,menu,secret,t),done,
-            on_error=lambda msg:self.status_message('Generation failed · '+msg,'error'),
-            label='Generating image · one request…',on_end=end)
-    def select_candidate(self,index):
-        if not 0<=index<len(self.candidates):return
-        self.selected_candidate=index;self.candidate_box.set_candidates(self.candidates,index)
-        self.generated=self.processed_candidates.get(index);self.refresh_preview()
-        if self.generated or index in self.processing_candidates:return
-        self.processing_candidates.add(index)
-        rev=self.generation_revision;image=self.candidates[index].copy()
-        def done(sprite):
-            if rev!=self.generation_revision:return
-            self.processed_candidates[index]=sprite
-            if self.selected_candidate==index:
-                self.generated=sprite;self.refresh_preview();self.status_message('Generated icon ready')
-        def end():
-            if rev==self.generation_revision:self.processing_candidates.discard(index)
-        self.task(lambda t:process_candidate(image),done,label='Processing candidate…',on_end=end)
+        self.generation_task=self.task(work,done,on_error=lambda msg:self.status_message('Generation failed · '+msg,'error'),
+            label='Generating image…',on_end=end)
     def save_png(self):
         if self.current_image is None:return
         if self.page==0:
             pal=self.palette_search.value();name=self.online_selected or CATALOG['names'][self.icon]
         elif self.page==1:pal=self.palette_import.value();name='Imported'
-        else:pal=self.palette_generate.value();name='Generated'
+        elif self.page==3:pal=self.palette_generate.value();name='Generated'
+        else:return
         if not pal:return
-        m,s=pal;parts=[CATEGORIES[m].name,CATEGORIES[m].submenus[s][0],name]
+        m,s=pal;parts=[CATEGORIES[m].name,name]
         slug=lambda s:re.sub(r'[^A-Za-z0-9]+','-',s).strip('-') or 'Icon'
         name='-'.join(map(slug,parts))[:180]
         try:

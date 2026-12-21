@@ -58,9 +58,10 @@ def render_sprite(menu: int, sub: int, sprite: bytes, colours: bytes | None = No
                 if cell==0:
                     gray=(col[0]*77+col[1]*150+col[2]*29)//256
                     col[:3]=[(gray+145)//2]*3
+                if cell==1:col[:3]=[v*205//255 for v in col[:3]]
                 dst=over(dst,col)
             else:
-                face=((145,148,157,sprite[q]) if cell==0 else (210,213,220,sprite[q]) if cell==1 else (247,248,250,sprite[q]))
+                face=((145,148,157,sprite[q]) if cell==0 else (199,205,221,sprite[q]) if cell==1 else (247,248,250,sprite[q]) if cell==2 else (255,255,255,sprite[q]))
                 dst=over(dst,face)
             dst=over(dst,ring[p:p+4])
             out[p:p+4]=bytes(dst)

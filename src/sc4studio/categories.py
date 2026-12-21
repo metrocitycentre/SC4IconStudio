@@ -15,12 +15,9 @@ class Category:
 def categories():
     out=[]
     for i,m in enumerate(CATALOG['menus']):
-        if i==1:
-            for j,name in enumerate(('Residential','Commercial','Industrial')):
-                icons=tuple(m['submenus'][j]['icons'])
-                out.append(Category('Zoning '+name,i,j,tuple((w,icons) for w in ('Low Wealth','Medium Wealth','High Wealth'))))
-        else:
-            out.append(Category(m['name'],i,0,tuple((s['name'],tuple(s['icons'])) for s in m['submenus'])))
+        # Keep every original PSD palette in the engine. The public Zoning
+        # entry uses the game's residential/default palette for this release.
+        out.append(Category(m['name'],i,0,tuple((s['name'],tuple(s['icons'])) for s in m['submenus'])))
     return tuple(out)
 
 CATEGORIES=categories()

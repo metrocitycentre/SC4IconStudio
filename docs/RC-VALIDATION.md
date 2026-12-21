@@ -1,13 +1,15 @@
-# v0.4.0 RC — validation
+# v0.4.0 RC validation
 
-This pass removes submenu controls, loads Iconify thumbnails asynchronously, normalizes safe monochrome SVGs, and updates the shared palette and foreground rendering. The four-state and compact interactive game previews are displayed together.
+## Source checks
 
-## Automated checks
+40 automated tests passed on Linux with Qt offscreen. Coverage includes the four reported Iconify SVG identifiers, safe and unsafe SVGs, bounded verification and refill, stale search protection, stable geometry for 1/5/25/26 results, palette compatibility, foreground brightness, import/trace/export, single-image generation modes, cooldown, dialogs, settings and provider failures. A live Iconify search and SVG downloads also succeeded during development. Generation tests use a local HTTP service or a mock.
 
-Run `python -m unittest discover -s tests -v` with `QT_QPA_PLATFORM=offscreen` and `SC4_OFFLINE_TEST=1`. Tests cover SVG documents, fragments, transformations, clipping and unsafe content, asynchronous thumbnail loading, palette changes, foreground brightness, interactive preview, help, cooldown, import/trace/export, settings, dialogs, and provider error handling. Existing reference fixtures are compared for the unchanged states. Normal foreground brightness is intentionally changed.
+Source screenshots are in [screenshots/rc-consolidated](../screenshots/rc-consolidated).
 
-The Windows portable workflow builds with Nuitka, copies the standalone directory outside the workspace, and runs its smoke test at Qt scale factors 1, 1.25 and 1.5. The workflow artifact contains the portable ZIP.
+## Windows validation
+
+The Windows portable workflow builds with Nuitka, copies the standalone directory outside the workspace and runs smoke tests at Qt scale factors 1, 1.25 and 1.5. Its artifact contains the portable ZIP. Consult the run for the actual build outcome.
 
 ## Limitations
 
-Offscreen Qt scaling is an automated approximation of Windows DPI scaling. Native display inspection, SC4 in-game comparison, and live authenticated custom-provider testing require the corresponding environment and credentials. SVG support intentionally rejects external references, scripts and multicolour artwork. Qt SVG support for complex masks and clipping can differ from a browser. The game panel is an approximation of the original UI. Online services can change or be rate limited.
+Physical Windows DPI inspection and comparison with the running game remain manual acceptance checks. Live authenticated generation requires provider credentials. Online availability and quotas can change. Qt SVG can differ from browsers for complex masks and clipping. The Draw workspace is a scene foundation, with drawing and export controls explicitly deferred. Live reporting requires a configured backend.

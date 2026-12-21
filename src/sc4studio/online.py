@@ -139,7 +139,31 @@ def svg_sprite(data):
     attrs={'viewBox','width','height','x','y','x1','x2','y1','y2','cx','cy','r','rx','ry',
            'd','points','fill','stroke','stroke-width','stroke-linecap','stroke-linejoin',
            'fill-rule','clip-rule','transform','opacity','fill-opacity','stroke-opacity',
+           'stroke-dasharray','stroke-dashoffset','stroke-miterlimit','class',
            'preserveAspectRatio','aria-hidden','role','id','clip-path','mask','href'}
+    # Inline a small, safe subset of class rules before passing XML to Qt.
+    # Arbitrary CSS, imports and external URLs are never passed to the renderer.
+    properties={'fill','stroke','opacity','fill-opacity','stroke-opacity','stroke-width',
+                'stroke-linecap','stroke-linejoin','stroke-dasharray','stroke-dashoffset',
+                'stroke-miterlimit','fill-rule','clip-rule'}
+    rules={}
+    for style in list(root.iter(ns+'style'))+list(root.iter('style')):
+        css=style.text or ''
+        if len(css)>8192 or re.search(r'[@<>\\]|url\s*\(',css,re.I):
+            raise ValueError('Unsupported SVG stylesheet.')
+        matches=list(re.finditer(r'\.([A-Za-z_][\w-]*)\s*\{([^{}]*)\}',css))
+        if re.sub(r'\.([A-Za-z_][\w-]*)\s*\{([^{}]*)\}','',css).strip():
+            raise ValueError('Unsupported SVG CSS selector.')
+        for match in matches:
+            declarations={}
+            for declaration in match[2].split(';'):
+                if not declaration.strip():continue
+                key,sep,val=declaration.partition(':');key=key.strip();val=val.strip()
+                if not sep or key not in properties:raise ValueError('Unsupported SVG style.')
+                declarations[key]=val
+            rules.setdefault(match[1],{}).update(declarations)
+        for parent in root.iter():
+            if style in list(parent):parent.remove(style);break
     colours=set();count=0;ids=set();refs=[]
     mask_elements={id(el) for mask in root.iter(ns+'mask') for el in mask.iter()}
     for el in root.iter():
@@ -147,12 +171,17 @@ def svg_sprite(data):
         if count>1000 or tag not in tags:raise ValueError('Unsupported SVG element: '+tag[:30])
         if el.text and el.text.strip():raise ValueError('SVG text is unsupported.')
         el.tag=ns+tag
+        classes=el.attrib.pop('class','').split()
+        if any(not re.fullmatch(r'[A-Za-z_][\w-]*',c) for c in classes):
+            raise ValueError('Invalid SVG class.')
+        for c in classes:
+            for key,val in rules.get(c,{}).items():el.set(key,val)
         if 'style' in el.attrib:
             style=el.attrib.pop('style')
             for decl in style.split(';'):
                 if not decl.strip():continue
                 key,sep,val=decl.partition(':');key=key.strip();val=val.strip()
-                if not sep or key not in ('fill','stroke','opacity','fill-opacity','stroke-opacity','stroke-width','fill-rule'):
+                if not sep or key not in properties:
                     raise ValueError('Unsupported SVG style.')
                 el.set(key,val)
         for raw,v in list(el.attrib.items()):
@@ -227,7 +256,7 @@ def validate_endpoint(url):
     return url
 
 class Generator:
-    def __init__(self):self.last_classic=None;self.lock=threading.Lock()
+    def __init__(self):self.last_classic=None;self.last_request=None;self.lock=threading.Lock()
     def test(self,settings,task=None,secret=''):
         headers={}
         if settings.provider=='custom':
@@ -242,9 +271,8 @@ class Generator:
             request('https://gen.pollinations.ai/image/models',timeout=10,task=task,limit=1024*1024)
         return True
     def cooldown(self,settings):
-        if settings.provider=='pollinations' and settings.pollinations_mode=='classic' and self.last_classic is not None:
-            return max(0,45-(time.monotonic()-self.last_classic))
-        return 0
+        last=self.last_request if self.last_request is not None else self.last_classic
+        return max(0,45-(time.monotonic()-last)) if last is not None else 0
     def generate(self,settings,prompt,menu,secret,task):
         # Backwards-compatible single-image API.
         return process_candidate(self.generate_raw(settings,prompt,menu,secret,task)[0])
@@ -254,11 +282,12 @@ class Generator:
             'bold clean shapes, no text, no gradients, no shadows, no border. Subject: '+prompt[:300]+
             '. City menu context: '+menu[:80]+'.')
         headers={};data=None
+        with self.lock:
+            if self.cooldown(settings)>0:raise RuntimeError('Please wait before generating a new image.')
+            self.last_request=time.monotonic()
+            if settings.provider=='pollinations' and settings.pollinations_mode=='classic':
+                self.last_classic=self.last_request
         if settings.provider=='pollinations' and settings.pollinations_mode=='classic':
-            with self.lock:
-                remaining=0 if self.last_classic is None else 45-(time.monotonic()-self.last_classic)
-                if remaining>0:raise RuntimeError('Pollinations Classic allows one image per 45 seconds per IP. Retry shortly.')
-                self.last_classic=time.monotonic()
             url='https://image.pollinations.ai/prompt/'+urllib.parse.quote(controlled,safe='')+'?'+urllib.parse.urlencode({'width':512,'height':512,'seed':random.randrange(2**31)})
         elif settings.provider=='pollinations':
             if not secret:raise ValueError('Enter your Pollinations API key in Settings.')
@@ -278,7 +307,7 @@ class Generator:
             try:
                 items=json.loads(raw)['images']
                 if not isinstance(items,list) or not 1<=len(items)<=3:raise ValueError()
-                bodies=[base64.b64decode(x,validate=True) for x in items]
+                bodies=[base64.b64decode(items[0],validate=True)]
             except (ValueError,KeyError,TypeError):
                 raise ValueError('Invalid candidate response.') from None
         else:bodies=[raw]
@@ -290,12 +319,13 @@ class Generator:
                     im.load();images.append(im.convert('RGBA'))
             except (OSError,ValueError,Image.DecompressionBombError):
                 raise ValueError('Provider did not return a supported image.') from None
-        return images
+        return images[:1]
 
-def process_candidate(image):
-    # Preserve the raw candidate. Only the selected image is converted.
-    rgba=image.convert("RGBA")
-    rgba.thumbnail((256,256));alpha=rgba.getchannel('A')
+def processed_artwork(image):
+    """Fit the foreground and its original colours with identical geometry."""
+    from PIL import ImageChops
+    rgba=image.convert('RGBA');rgba.thumbnail((256,256))
+    alpha=rgba.getchannel('A')
     if alpha.getextrema()[0]<240:mask=alpha
     else:
         gray=rgba.convert('L');w,h=gray.size
@@ -304,8 +334,19 @@ def process_candidate(image):
         mask=gray.point(lambda x:255 if (x>160 if dark_bg else x<95) else 0)
     bounds=mask.getbbox()
     if not bounds:raise ValueError('Generated image has no recognizable foreground.')
-    mask=mask.crop(bounds)
-    scale=112/max(mask.size)
-    mask=mask.resize((max(1,round(mask.width*scale)),max(1,round(mask.height*scale))),Image.Resampling.LANCZOS)
-    canvas=Image.new('L',(112,112));canvas.paste(mask,((112-mask.width)//2,(112-mask.height)//2))
-    result=alpha_sprite(canvas);log.info('Generated silhouette processed');return result
+    mask=mask.crop(bounds);rgba=rgba.crop(bounds)
+    scale=112/max(mask.size);size=(max(1,round(mask.width*scale)),max(1,round(mask.height*scale)))
+    mask=mask.resize(size,Image.Resampling.LANCZOS);rgba=rgba.resize(size,Image.Resampling.LANCZOS)
+    rgba.putalpha(mask);pos=((112-size[0])//2,(112-size[1])//2)
+    canvas=Image.new('L',(112,112));canvas.paste(mask,pos)
+    colour=Image.new('RGBA',(112,112));colour.paste(rgba,pos)
+    colour=colour.resize((28,28),Image.Resampling.LANCZOS)
+    out=bytearray(44*44*4)
+    for y in range(28):
+        for x in range(28):
+            if (x-14)**2+(y-14)**2<=196:
+                k=((y+8)*44+x+8)*4;out[k:k+4]=bytes(colour.getpixel((x,y)))
+    return alpha_sprite(canvas),bytes(out)
+
+def process_candidate(image):
+    return processed_artwork(image)[0]

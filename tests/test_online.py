@@ -64,7 +64,7 @@ class OnlineTests(unittest.TestCase):
         with self.assertRaises(ValueError):svg_sprite(svg)
 
 class CandidateProviderTests(unittest.TestCase):
-    def test_multiple_candidates_one_request(self):
+    def test_single_result_one_request(self):
         import base64
         from sc4studio.online import process_candidate
         im=Image.new('RGB',(32,32),'white');ImageDraw.Draw(im).rectangle((6,6,25,25),fill='black')
@@ -73,8 +73,8 @@ class CandidateProviderTests(unittest.TestCase):
         cfg=Settings(provider='custom',endpoint='https://example.com/generate')
         with patch('sc4studio.online.request',return_value=(payload,{})) as call:
             candidates=Generator().generate_raw(cfg,'house','Zoning',None,None)
-            self.assertEqual(len(candidates),3);self.assertEqual(call.call_count,1)
-            self.assertEqual(len(process_candidate(candidates[2])),3872)
+            self.assertEqual(len(candidates),1);self.assertEqual(call.call_count,1)
+            self.assertEqual(len(process_candidate(candidates[0])),3872)
     def test_invalid_candidate_response(self):
         cfg=Settings(provider='custom',endpoint='https://example.com/generate')
         with patch('sc4studio.online.request',return_value=(b'{"images":[]}',{})):
@@ -85,7 +85,7 @@ class CandidateProviderTests(unittest.TestCase):
         with patch('sc4studio.online.request',return_value=(buf.getvalue(),{})) as call:
             g.generate_raw(cfg,'house','menu',None,None)
             self.assertGreater(g.cooldown(cfg),0)
-            with self.assertRaisesRegex(RuntimeError,'45 seconds'):g.generate_raw(cfg,'house','menu',None,None)
+            with self.assertRaisesRegex(RuntimeError,'Please wait'):g.generate_raw(cfg,'house','menu',None,None)
             self.assertEqual(call.call_count,1)
     def test_network_timeout(self):
         import urllib.error
@@ -93,3 +93,10 @@ class CandidateProviderTests(unittest.TestCase):
             opener.return_value.open.side_effect=urllib.error.URLError('secret-url')
             with self.assertRaisesRegex(RuntimeError,'unavailable') as cm:request('https://example.com/private')
             self.assertNotIn('secret-url',str(cm.exception))
+
+    def test_classic_first_request_after_boot(self):
+        im=Image.new('RGB',(32,32),'white');ImageDraw.Draw(im).rectangle((6,6,25,25),fill='black')
+        buf=io.BytesIO();im.save(buf,format='PNG')
+        with patch('sc4studio.online.time.monotonic',return_value=1), patch('sc4studio.online.request',return_value=(buf.getvalue(),{})) as call:
+            g=Generator();g.generate_raw(Settings(),'house','menu',None,None)
+            self.assertEqual(call.call_count,1);self.assertGreater(g.cooldown(Settings()),0)

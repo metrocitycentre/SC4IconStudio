@@ -33,23 +33,23 @@ class UITests(unittest.TestCase):
         w=self.w
         self.assertEqual(w.palette_search.value(),(0,0));self.assertIsNone(w.current_image)
         self.assertEqual(len(w.results),len(CATALOG['names']))
-        self.assertEqual(sum(not b.isHidden() for b in w.tiles),20)
+        self.assertEqual(sum(not b.isHidden() for b in w.tiles),25)
         w.turn(1);self.assertEqual(w.page_index,1)
         w.search.setText('office building');self.assertEqual(w.page_index,0)
         self.assertIn(CATALOG['names'].index('Office building'),w.results)
         w.search.clear();self.assertEqual(len(w.results),len(CATALOG['names']))
-    def test_zoning_palette_independent_of_wealth(self):
+    def test_zoning_default_and_legacy_palettes(self):
+        from sc4studio.engine import palette
         w=self.w
-        for category,ring in [('Zoning Residential',1),('Zoning Commercial',5),('Zoning Industrial',6)]:
-            for wealth in ('Low Wealth','Medium Wealth','High Wealth'):
-                w.palette_search.restore(category,wealth)
-                m,s=w.palette_search.palette()
-                from sc4studio.engine import palette
-                self.assertEqual(palette(m,s),ring)
-                w.select_tile(0);self.assertIsNotNone(w.current_image)
-                self.assertEqual(w.current_image.tobytes(),render(m,s,w.icon).tobytes())
-        self.assertEqual(Settings.load().selected_menu,'Zoning Industrial')
-        self.assertEqual(Settings.load().selected_sub,'')
+        self.assertEqual([c.name for c in CATEGORIES].count('Zoning'),1)
+        self.assertEqual([palette(1,i) for i in range(3)],[1,5,6])
+        for old in ('Zoning Residential','Zoning Commercial','Zoning Industrial'):
+            w.palette_search.restore(old,'Low Wealth')
+            m,s=w.palette_search.palette()
+            self.assertEqual(palette(m,s),1)
+            w.select_tile(0)
+            self.assertEqual(w.current_image.tobytes(),render(m,s,w.icon).tobytes())
+        self.assertEqual(Settings.load().selected_menu,'Zoning')
     def test_all_categories_have_valid_palettes(self):
         for i,c in enumerate(CATEGORIES):
             for j,_ in enumerate(c.submenus):
@@ -76,9 +76,9 @@ class UITests(unittest.TestCase):
         w.palette_search.restore('Civic')
         self.assertEqual(w.icon,selected);self.assertNotEqual(w.current_image.tobytes(),before)
         w.tabs.setCurrentIndex(1);w.palette_import.restore('Zoning Industrial')
-        self.assertEqual(w.palette_import.palette(),(1,2))
-        w.tabs.setCurrentIndex(2);w.palette_generate.restore('Zoning Commercial')
-        self.assertEqual(w.palette_generate.palette(),(1,1))
+        self.assertEqual(w.palette_import.palette(),(1,0))
+        w.tabs.setCurrentIndex(3);w.palette_generate.restore('Zoning Commercial')
+        self.assertEqual(w.palette_generate.palette(),(1,0))
     def test_click_help(self):
         from sc4studio.presentation import Help
         h=self.w.findChild(Help);QTest.mouseClick(h,Qt.MouseButton.LeftButton)
@@ -95,16 +95,20 @@ class UITests(unittest.TestCase):
         out=list(Path(self.tmp.name).glob('*.png'));self.assertEqual(len(out),2)
         with Image.open(next(p for p in out if p!=path)) as exported:self.assertEqual(exported.size,(176,44))
         w.delete_import();self.assertIsNone(w.current_image)
-    def test_candidates_selected_and_cached(self):
-        w=self.w;w.tabs.setCurrentIndex(2);w.palette_generate.restore('Civic','Police')
-        images=[]
-        for n in (20,30):
-            im=Image.new('RGB',(80,80),'white');ImageDraw.Draw(im).rectangle((n,10,60,65),fill='black');images.append(im)
-        w.candidates=images;w.candidate_box.set_candidates(images,None)
-        w.select_candidate(0);self.wait(lambda:0 in w.processed_candidates)
-        w.select_candidate(1);self.wait(lambda:1 in w.processed_candidates)
-        w.select_candidate(0);self.assertEqual(w.generated,w.processed_candidates[0])
-        self.assertIsNotNone(w.current_image)
+    def test_single_generated_image_modes(self):
+        w=self.w;w.tabs.setCurrentIndex(3);w.palette_generate.restore('Civic')
+        im=Image.new('RGB',(80,80),'white');ImageDraw.Draw(im).rectangle((15,10,60,65),fill='red')
+        w.provider_ready=True;w.prompt.setText('house');w.update_generate_state()
+        with patch.object(w.generator,'generate_raw',return_value=[im]) as generate:
+            w.generate_icon();self.wait(lambda:w.generated is not None and not w.generating)
+            self.assertEqual(generate.call_count,1)
+            w.generator.last_request=time.monotonic();w.update_generate_state()
+            original=w.generated_original.tobytes()
+            QTest.mouseClick(w.gen_original,Qt.MouseButton.LeftButton);self.assertTrue(w.generated_colour_mode)
+            QTest.mouseClick(w.gen_trace,Qt.MouseButton.LeftButton);self.assertFalse(w.generated_colour_mode)
+            self.assertEqual(w.generated_original.tobytes(),original)
+            self.assertIsNotNone(w.current_image)
+            self.assertFalse(w.generate_button.isEnabled())
     def test_dialogs_and_egg(self):
         for name in ('Settings','About','Report a Problem'):
             d=self.w.make_dialog(name);d.show();self.app.processEvents()
@@ -122,7 +126,7 @@ class UITests(unittest.TestCase):
     def test_online_preference_persistence(self):
         w=self.w;w.iconify_state='Available';w.update_online_indicator();w.online_toggle.setChecked(False)
         self.assertFalse(Settings.load().include_online)
-        w.iconify_state='Unavailable';w.update_online_indicator();self.assertFalse(w.online_toggle.isEnabled())
+        w.iconify_state='Unavailable';w.update_online_indicator();self.assertTrue(w.online_toggle.isEnabled())
         w.iconify_state='Available';w.update_online_indicator();self.assertTrue(w.online_toggle.isEnabled())
     def test_stale_search_ignored(self):
         w=self.w;w.iconify_state='Available';w.settings.include_online=True

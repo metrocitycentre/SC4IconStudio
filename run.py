@@ -35,8 +35,8 @@ if '--smoke-test' in sys.argv:
     assert len(svg_sprite(b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></svg>'))==3872
     assert len(trace_image(image)[0])==3872 and len(process_candidate(image))==3872
     win.show();app.processEvents()
-    assert len(win.tiles)==20 and len(win.results)>0
-    win.palette_search.restore('Zoning Commercial','High Wealth')
+    assert len(win.tiles)==25 and len(win.results)>0
+    win.palette_search.restore('Zoning')
     win.search.setText('Office');win.select_tile(0);app.processEvents()
     assert win.current_image and win.current_image.size==(176,44)
     from PySide6.QtCore import QEvent,QPointF,Qt
@@ -56,27 +56,32 @@ if '--smoke-test' in sys.argv:
     with tempfile.TemporaryDirectory() as folder:
         win.settings.output=folder;win.save_png()
         assert list(Path(folder).glob('*.png'))
-    win.tabs.setCurrentIndex(1);win.palette_import.restore('Zoning Industrial','Low Wealth')
-    win.tabs.setCurrentIndex(2);win.palette_generate.restore('Civic','Police')
-    win.candidates=[image];win.candidate_box.set_candidates(win.candidates,None);win.select_candidate(0)
+    win.tabs.setCurrentIndex(1);win.palette_import.restore('Zoning')
+    win.tabs.setCurrentIndex(2);assert win.draw_workspace.document.scene is not None
+    win.tabs.setCurrentIndex(3);win.palette_generate.restore('Civic')
+    win.generator.generate_raw=lambda *args:[image]
+    win.provider_ready=True;win.prompt.setText('house');win.generate_icon()
     deadline=time.monotonic()+10
     while win.generated is None and time.monotonic()<deadline:app.processEvents();time.sleep(.01)
     assert win.generated and win.current_image
+    win.select_generated_mode(True);assert win.generated_colour_mode
+    win.select_generated_mode(False);assert not win.generated_colour_mode
     win.tabs.setCurrentIndex(0)
     for name in ('Settings','About','Report a Problem'):
         d=win.make_dialog(name);assert d
         if name=='About':assert d.egg_trigger
         d.close()
-    Path(sys.argv[sys.argv.index('--smoke-test')+1]).write_text(json.dumps({'status':'passed','python':sys.version,'icons':len(CATALOG['names']),'page_size':20,'checks':['render','trace','export','preview','candidate','dialogs']}),encoding='utf-8')
+    Path(sys.argv[sys.argv.index('--smoke-test')+1]).write_text(json.dumps({'status':'passed','python':sys.version,'icons':len(CATALOG['names']),'page_size':25,'checks':['render','trace','export','preview','single-generation','draw','dialogs']}),encoding='utf-8')
     win.close();sys.exit(0)
 if '--capture' in sys.argv:
     out=Path(sys.argv[sys.argv.index('--capture')+1]);out.mkdir(parents=True,exist_ok=True)
-    win.resize(1440,940);win.show();app.processEvents()
+    win.resize(1440,820);win.show();app.processEvents()
     win.grab().save(str(out/'01-search.png'))
-    win.palette_search.restore('Zoning Commercial','High Wealth');win.select_tile(0);app.processEvents()
+    win.palette_search.restore('Zoning');win.select_tile(0);app.processEvents()
     app.processEvents();win.grab().save(str(out/'02-in-game.png'))
     win.tabs.setCurrentIndex(1);app.processEvents();win.grab().save(str(out/'03-import.png'))
-    win.tabs.setCurrentIndex(2);app.processEvents();win.grab().save(str(out/'04-generate.png'))
+    win.tabs.setCurrentIndex(2);app.processEvents();win.grab().save(str(out/'04-draw.png'))
+    win.tabs.setCurrentIndex(3);app.processEvents();win.grab().save(str(out/'05-generate.png'))
     for name,file in [('Settings','05-settings.png'),('About','06-about.png'),('Report a Problem','07-report.png')]:
         d=win.make_dialog(name);d.show();app.processEvents();d.grab().save(str(out/file));d.close()
     win.close();sys.exit(0)
