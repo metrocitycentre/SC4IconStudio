@@ -1,0 +1,27 @@
+name: Inspect original RC archives
+on:
+  push:
+    branches: [security-audit-rc]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '17410734187'
+          run-id: '50736686979'
+          github-token: ${{ github.token }}
+          path: blocked
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '17407136957'
+          run-id: '50726419093'
+          github-token: ${{ github.token }}
+          path: previous
+      - name: Inspect archives and scan locally
+        shell: pwsh
+        run: ./security-investigation/audit.ps1
