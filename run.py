@@ -26,6 +26,8 @@ app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent/'assets/theme/mcc-st
 win=StudioWindow()
 if '--smoke-test' in sys.argv:
     import json,tempfile,time
+    callback_errors=[]
+    sys.excepthook=lambda kind,value,tb:callback_errors.append(''.join(traceback.format_exception(kind,value,tb)))
     from sc4studio.engine import CATALOG
     from sc4studio.online import svg_sprite,process_candidate
     from sc4studio.categories import CATEGORIES
@@ -58,6 +60,19 @@ if '--smoke-test' in sys.argv:
         assert list(Path(folder).glob('*.png'))
     win.tabs.setCurrentIndex(1);win.palette_import.restore('Zoning')
     win.tabs.setCurrentIndex(2);assert win.draw_workspace.document.scene is not None
+    from PySide6.QtGui import QPainterPath
+    from PySide6.QtCore import QRectF
+    from sc4studio.draw_model import record
+    from sc4studio.draw_adapter import render_drawing
+    doc=win.draw_workspace.document
+    shape=QPainterPath();shape.addEllipse(QRectF(72,72,112,112))
+    doc.add(record(shape,'Smoke circle'));doc.history.undo();doc.history.redo()
+    sprite,colours=render_drawing(doc);assert len(sprite)==3872
+    with tempfile.TemporaryDirectory() as folder:
+        drawing=Path(folder)/'smoke.sc4draw';doc.save(drawing);doc.reset(doc.empty());doc.open(drawing)
+        win.draw_changed();assert win.current_image is not None
+        win.settings.output=folder;win.save_png();assert list(Path(folder).glob('*.png'))
+    doc.reset(doc.empty())
     win.tabs.setCurrentIndex(3);win.palette_generate.restore('Civic')
     win.generator.generate_raw=lambda *args:[image]
     win.provider_ready=True;win.prompt.setText('house');win.generate_icon()
@@ -71,7 +86,8 @@ if '--smoke-test' in sys.argv:
         d=win.make_dialog(name);assert d
         if name=='About':assert d.egg_trigger
         d.close()
-    Path(sys.argv[sys.argv.index('--smoke-test')+1]).write_text(json.dumps({'status':'passed','python':sys.version,'icons':len(CATALOG['names']),'page_size':25,'checks':['render','trace','export','preview','single-generation','draw','dialogs']}),encoding='utf-8')
+    assert not callback_errors, '\n'.join(callback_errors)
+    Path(sys.argv[sys.argv.index('--smoke-test')+1]).write_text(json.dumps({'status':'passed','python':sys.version,'icons':len(CATALOG['names']),'page_size':25,'checks':['render','trace','export','preview','single-generation','draw-edit-save-open-export','dialogs']}),encoding='utf-8')
     win.close();sys.exit(0)
 if '--capture' in sys.argv:
     out=Path(sys.argv[sys.argv.index('--capture')+1]);out.mkdir(parents=True,exist_ok=True)

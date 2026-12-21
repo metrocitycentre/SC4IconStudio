@@ -90,8 +90,9 @@ class StudioWindow(Discovery,Workflows,QMainWindow):
         self.page=0;self.page_index=0;self.results=[];self.icon=None;self.online_selected=None
         self.tiles=[];self.current_image=None
         self.build_menu();self.build_ui();self.init_workflows()
+        self.init_discovery()
         self.palette_search.restore(self.settings.selected_menu,self.settings.selected_sub)
-        self.init_discovery();self.refresh(True)
+        self.refresh(True)
     def build_menu(self):
         f=self.menuBar().addMenu('File');f.addAction('Settings',lambda:self.dialog('Settings'));f.addSeparator();f.addAction('Exit',self.close)
         h=self.menuBar().addMenu('Help');h.addAction('Support',lambda:self.dialog('Report a Problem'))

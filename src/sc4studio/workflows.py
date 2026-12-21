@@ -18,16 +18,35 @@ class Workflows:
         self.generator=Generator();self.tasks=set();self.ai_state='Not checked'
         self.provider_ready=False;self.generating=False;self.generation_task=None;self._cooldown_notice=False;self.ai_check_revision=0
         self.imported_image=self.traced=self.colours=None
+        self.draw_cache=None
         self.generated_original=None;self.generated=None;self.generated_colours=None;self.generated_colour_mode=False;self.current_image=None;self.closing=False;self.generation_revision=0;self.import_revision=0
         self.keep.toggled.connect(lambda _:self.refresh_preview())
         self.palette_import.changed.connect(self.refresh_preview)
         self.palette_generate.changed.connect(self.refresh_preview)
-        self.palette_draw.changed.connect(self.refresh_preview)
+        self.palette_draw.changed.connect(self.draw_palette_changed)
+        self.draw_workspace.document.changed.connect(self.invalidate_draw_cache)
+        self.draw_workspace.previewChanged.connect(self.draw_changed)
+        self.draw_workspace.menuChanged.connect(lambda name:self.palette_draw.restore(name))
         self.prompt.textChanged.connect(self.clear_generated)
         self.cooldown_timer=QTimer(self);self.cooldown_timer.setInterval(1000)
         self.cooldown_timer.timeout.connect(self.update_generate_state);self.cooldown_timer.start()
         self.refresh_preview()
         if not os.environ.get('SC4_OFFLINE_TEST'):QTimer.singleShot(0,self.start_ai)
+    def draw_palette_changed(self):
+        name=CATEGORIES[self.palette_draw.value()[0]].name
+        if self.draw_workspace.document.data['menu']!=name:
+            self.draw_workspace.document.edit('Change menu',lambda d:d.update(menu=name))
+        if self.page==2:self.refresh_preview()
+    def invalidate_draw_cache(self):
+        self.draw_cache=None
+    def draw_changed(self):
+        self.draw_cache=None
+        if self.page==2:self.refresh_preview()
+    def draw_render(self):
+        if self.draw_cache is None:
+            try:self.draw_cache=self.draw_workspace.render()
+            except ValueError:return None
+        return self.draw_cache
     def status_message(self,text,level='success'):
         self.status.message(text,level)
     def task(self,fn,success=None,modal=None,on_error=None,label=None,on_end=None,quiet=False):
@@ -91,6 +110,14 @@ class Workflows:
             elif self.page==1:
                 pal=self.palette_import.palette()
                 if pal and self.traced:im=render_sprite(*pal,self.traced,self.colours if self.keep.isChecked() else None)
+            elif self.page==2:
+                result=self.draw_render()
+                if result:
+                    sprite,colours=result
+                    im=render_sprite(*self.palette_draw.palette(),sprite,colours if self.draw_workspace.colour.isChecked() else None)
+                    from .engine import render_sprite as compose
+                    from .theme import pil_pixmap
+                    self.draw_workspace.actual_image.setPixmap(pil_pixmap(im.crop((44,0,88,44))))
             elif self.page==3:
                 pal=self.palette_generate.palette()
                 if pal and self.generated:im=render_sprite(*pal,self.generated,self.generated_colours if self.generated_colour_mode else None)
@@ -116,6 +143,7 @@ class Workflows:
         self.task(lambda t:load_image(path),loaded,'Importing image…')
     def delete_import(self):
         self.import_revision+=1;self.imported_image=self.traced=self.colours=None
+        self.draw_cache=None
         self.ipath.clear();self.original.setText('No image');self.processed.setText('No trace')
         self.refresh_preview();self.log.info('Import cleared')
     def trace_import(self):
@@ -172,10 +200,12 @@ class Workflows:
         self.generation_task=self.task(work,done,on_error=lambda msg:self.status_message('Generation failed · '+msg,'error'),
             label='Generating image…',on_end=end)
     def save_png(self):
+        if self.page==2:self.refresh_preview()
         if self.current_image is None:return
         if self.page==0:
             pal=self.palette_search.value();name=self.online_selected or CATALOG['names'][self.icon]
         elif self.page==1:pal=self.palette_import.value();name='Imported'
+        elif self.page==2:pal=self.palette_draw.value();name='Drawing'
         elif self.page==3:pal=self.palette_generate.value();name='Generated'
         else:return
         if not pal:return
@@ -218,4 +248,6 @@ class Workflows:
         self.log.info('Application closed')
         configure_logging(False)
     def closeEvent(self,event):
+        if hasattr(self,'draw_workspace') and not self.draw_workspace.discard():
+            event.ignore();return
         self.shutdown();super().closeEvent(event)

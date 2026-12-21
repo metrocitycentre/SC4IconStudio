@@ -48,3 +48,14 @@ See [RC validation](docs/RC-VALIDATION.md) for coverage and limitations. Source 
 ## SVG compatibility
 
 Iconify artwork is checked before it becomes selectable. Search verification uses at most four concurrent downloads and at most 60 results per query. Unsupported or failed artwork is excluded. Local cached SVGs are retried by the renderer on subsequent searches. Collection attribution is included with exports. Qt SVG may render complex masks and clipping differently from browsers.
+
+
+## Draw an Icon
+
+The Draw tab uses an editable 256 × 256 Qt vector document. Choose a tool and drag for rectangles, ellipses, lines and pencil strokes. Click vertices for polygons and pen paths. Drag a pen anchor to curve a segment. Press Enter or double-click to finish, or Shift+Enter to close a pen path. Escape cancels the current gesture. Select objects with Shift-click or a selection rectangle. Drag cyan handles to resize or the amber handle to rotate. Nodes edits path points and Bézier controls.
+
+The Properties panel scrolls on smaller windows. Use the Objects list to toggle visibility, and its context menu to lock or unlock objects. The drawing file menu creates, opens and saves versioned .sc4draw JSON projects and imports SVG shapes or locked PNG references. Right-click a PNG reference to trace it. References are excluded from icon export. SVG import supports basic shapes and paths, transforms and solid paints. Unsupported elements and external references are rejected.
+
+The grid is 16 units. Snap is initially off, and Alt temporarily bypasses it. Use the wheel to zoom, middle-drag or Space-drag to pan, and Fit canvas to reset the view. Fit icon centres visible artwork within the circular guide. Preserve colours switches the shared preview between colour and silhouette. The actual-size toggle displays the 44-pixel state tile. Save PNG uses the existing four-state compositor and output folder.
+
+Drawing shortcuts include Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z, Ctrl+C, Ctrl+V, Ctrl+D, Ctrl+A, Delete and Ctrl+S. Project files contain bounded geometry and embedded PNG references. Keep a backup of editable projects before sharing.
