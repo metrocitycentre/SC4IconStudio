@@ -13,7 +13,7 @@ class DrawingView(QGraphicsView):
     toolChanged=Signal(str)
     def __init__(self,doc):
         super().__init__(doc.scene);self.doc=doc;self.tool='Select'
-        self.grid=True;self.snap=False;self.guide=True;self.space=False
+        self.grid=True;self.snap=False;self.guide=True;self.space=False;self.square=False
         self.start=None;self.temp=None;self.points=[];self.drag=None;self.pan=None;self.shift_click=False
         self.setMinimumSize(210,160);self.setBackgroundBrush(QColor('#142d4b'))
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -61,7 +61,9 @@ class DrawingView(QGraphicsView):
             for n in range(0,257,16):p.drawLine(n,0,n,256);p.drawLine(0,n,256,n)
         if self.guide:
             p.setPen(QPen(QColor('#6395ad'),0,Qt.PenStyle.DashLine));p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawEllipse(QRectF(0,0,256,256));p.drawLine(128,0,128,256);p.drawLine(0,128,256,128)
+            if self.square:p.drawRect(QRectF(4,4,248,248))
+            else:p.drawEllipse(QRectF(0,0,256,256))
+            p.drawLine(128,0,128,256);p.drawLine(0,128,256,128)
         p.restore()
     def handles(self):
         ids=self.doc.selected()

@@ -25,8 +25,8 @@ class Header(QWidget):
         p.setPen(QPen(QColor(EDGE),1));p.drawLine(132,18,132,self.height()-18)
         p.setPen(QColor(TEXT));p.setFont(QFont('Segoe UI',24,QFont.Weight.Bold))
         p.drawText(151,self.height()//2-2,'SC4 Icon Studio')
-        p.setFont(QFont('Segoe UI',10));p.setPen(QColor(MUTED))
-        p.drawText(152,self.height()//2+24,"Create Maxis-inspired four-state menu icons using Panda's Circle Template.")
+        p.setFont(QFont('Segoe UI',12));p.setPen(QColor(MUTED))
+        p.drawText(152,self.height()//2+26,'Create custom four-state menu icons for SimCity 4.')
         p.setPen(QPen(QColor(EDGE),1));p.drawLine(0,self.height()-1,self.width(),self.height()-1)
 
 class Sidebar(QWidget):

@@ -82,6 +82,17 @@ def settings(parent):
     from .online import validate_endpoint
     d=MetroDialog(parent,'Settings','Configure SC4 Icon Studio')
     d.resize(680,620);c=d.content;draft=copy.copy(parent.settings)
+    d.outer.removeWidget(d.body)
+    scroll=QScrollArea();scroll.setWidgetResizable(True);scroll.setFrameShape(QFrame.Shape.NoFrame)
+    scroll.setWidget(d.body);d.outer.addWidget(scroll,1)
+    c.addWidget(label('Icon Template'))
+    template=QComboBox()
+    template.addItem('Circle — Panda/astf189 Circle Button','circle')
+    template.addItem('Square — Standard SC4 Menu Icon','square')
+    template.setCurrentIndex(max(0,template.findData(draft.icon_template)))
+    c.addWidget(template)
+    description=label('Choose the icon background and shape used for previews and exported four-state icons.',True)
+    description.setWordWrap(True);c.addWidget(description)
     c.addWidget(label('PNG output folder'))
     row=QHBoxLayout();output=QLineEdit(draft.output);row.addWidget(output,1)
     def browse():
@@ -140,9 +151,10 @@ def settings(parent):
             if not output.text().strip():raise ValueError('Enter an output folder.')
             vault().save(key.text())
         except (ValueError,OSError) as e:QMessageBox.warning(d,'Settings',str(e));return
-        draft.output=output.text().strip();draft.logging=log.isChecked()
+        draft.icon_template=template.currentData();draft.output=output.text().strip();draft.logging=log.isChecked()
         if parent.apply_settings(draft):d.accept()
-    row.addWidget(button('Save',save));row.addWidget(button('Cancel',d.reject));c.addLayout(row)
+    row.addWidget(button('Save',save));row.addWidget(button('Cancel',d.reject))
+    footer=QWidget();footer.setLayout(row);row.setContentsMargins(24,10,24,14);d.outer.addWidget(footer)
     return d
 
 def about(parent):

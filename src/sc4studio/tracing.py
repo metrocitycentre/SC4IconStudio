@@ -27,7 +27,7 @@ def prepare(im):
     out=Image.new('RGBA',(88,88));out.paste(im,(left,top))
     return out,(left,top,*size)
 
-def trace_thumb(im,bounds):
+def trace_thumb(im,bounds,square=False):
     """Trace 64x64 masks, smooth contour vertices and rasterize at 4x."""
     px=im.load();left,top,w,h=bounds;right=left+w-1;bottom=top+h-1
     opaque=sum(px[x,y][3]>220 for y in range(top,bottom+1) for x in range(left,right+1))*100>=w*h*95
@@ -101,33 +101,36 @@ def trace_thumb(im,bounds):
     sprite=bytearray(3872);total=0
     for y in range(44):
         for x in range(44):
-            a=(coverage[y*44+x]*255+8)//16 if (x-22)**2+(y-22)**2<=196 else 0
+            a=(coverage[y*44+x]*255+8)//16 if square or (x-22)**2+(y-22)**2<=196 else 0
             sprite[(y*44+x)*2]=a;total+=a
     if total<1000:raise ValueError('No usable silhouette found. Try a higher-contrast image.')
     for y in range(44):
         for x in range(44):
-            if (x-22)**2+(y-22)**2>196:continue
+            if not square and (x-22)**2+(y-22)**2>196:continue
             s=sum(sprite[((y-2+j)*44+x-1+i)*2] for j in (-1,0,1) for i in (-1,0,1)
                   if 0<=x-1+i<44 and 0<=y-2+j<44)
             sprite[(y*44+x)*2+1]=s*72//900
     return bytes(sprite)
 
-def colour_sprite(im):
+def colour_sprite(im,square=False):
     px=im.load();out=bytearray(44*44*4)
     for y in range(8,36):
         for x in range(8,36):
-            if (x-22)**2+(y-22)**2>196:continue
+            if not square and (x-22)**2+(y-22)**2>196:continue
             samples=[px[((x-8)*3+i)*88//84,((y-8)*3+j)*88//84] for j in range(3) for i in range(3)]
             a=sum(p[3] for p in samples);k=(y*44+x)*4
             if a:out[k:k+4]=bytes([sum(p[c]*p[3] for p in samples)//a for c in range(3)]+[(a+4)//9])
     return bytes(out)
 
-def trace_image(im):
+def trace_image(im,square=False):
     thumb,bounds=prepare(im)
-    colours=colour_sprite(thumb)
+    colours=colour_sprite(thumb,square)
     if not any(colours[3::4]):raise ValueError('Image is fully transparent.')
-    return trace_thumb(thumb,bounds),colours
+    return trace_thumb(thumb,bounds,square),colours
 
 def sprite_preview(sprite):
     alpha=bytes(sprite[::2]);im=Image.new('RGBA',(44,44),(247,248,250,255))
     im.putalpha(Image.frombytes('L',(44,44),alpha));return im
+
+def trace_variants(im):
+    return trace_image(im),trace_image(im,square=True)

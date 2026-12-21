@@ -77,7 +77,7 @@ TOOLTIPS={
     'Fit Icon':'Fit visible artwork within the SC4 icon safe area while preserving proportions.',
     'Grid':'Show or hide the drawing grid. The grid is not exported.',
     'Snap':'Align objects to grid positions and supported guides while drawing or moving. Hold Alt to bypass.',
-    'Safe Area':'Show the recommended artwork boundary for the SC4 circular icon template.',
+    'Safe Area':'Show the recommended artwork boundary for the selected icon template.',
     'Actual Size':'Show the icon at its final game size to check fine details.',
     'Preserve Colours':'Keep the drawing’s original colours instead of converting it to a white silhouette.',
     'Drawing file':'Create, open or save a drawing, or import SVG and PNG reference artwork.',
@@ -134,7 +134,7 @@ class DrawingWorkspace(QWidget):
     menuChanged=Signal(str)
     def __init__(self):
         super().__init__();self.document=DrawingDocument();self.view=DrawingView(self.document)
-        self.path=None;self.clipboard=None;self.syncing=False;self.locked_selection=set()
+        self.path=None;self.clipboard=None;self.syncing=False;self.locked_selection=set();self.square=False
         self.setStyleSheet('''
           QGroupBox {border:1px solid #365878;border-radius:6px;margin-top:10px;padding-top:5px;}
           QGroupBox::title {subcontrol-origin:margin;left:8px;}
@@ -178,7 +178,7 @@ class DrawingWorkspace(QWidget):
         for name,fn in [('Undo',self.document.history.undo),('Redo',self.document.history.redo),
                 ('Clear',self.clear_objects),('Zoom Out',lambda:self.view.zoom_by(1/1.2)),
                 ('Zoom In',lambda:self.view.zoom_by(1.2)),('Fit Canvas',self.view.fit_canvas),
-                ('Fit Icon',lambda:fit_icon(self.document))]:
+                ('Fit Icon',lambda:fit_icon(self.document,self.square))]:
             b=self.icon_button(name);b.clicked.connect(fn);commands.append(b);self.commands[name]=b
         self.toolbar.add_group(commands)
         self.grid=QCheckBox('Grid');self.grid.setChecked(True)
@@ -398,4 +398,6 @@ class DrawingWorkspace(QWidget):
             records=import_png(path) if png else import_svg(path)
             self.document.edit('Import artwork',lambda d:d['objects'].extend(records),[r['id'] for r in records])
         except Exception as e:QMessageBox.warning(self,'Import artwork',str(e))
-    def render(self):return render_drawing(self.document)
+    def set_template(self,template):
+        self.square=template=='square';self.view.square=self.square;self.view.viewport().update()
+    def render(self):return render_drawing(self.document,self.square)

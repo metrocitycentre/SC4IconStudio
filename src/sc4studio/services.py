@@ -18,9 +18,11 @@ class Settings:
     timeout:int=90
     report_endpoint:str=''
     include_online:bool=True
+    icon_template:str='circle'
     selected_menu:str=''
     selected_sub:str=''
     def __post_init__(self):
+        if self.icon_template not in ("circle","square"):self.icon_template="circle"
         if not self.output:self.output=default_output()
     @classmethod
     def load(cls):

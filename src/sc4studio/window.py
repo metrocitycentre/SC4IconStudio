@@ -233,7 +233,7 @@ class StudioWindow(Discovery,Workflows,QMainWindow):
             item=self.results[pos];b.show()
             if isinstance(item,int):
                 name=CATALOG['names'][item];b.setText(name);b.setToolTip(name+' · Built-in')
-                b.setIcon(QIcon(pil_pixmap(thumbnail(*pal,item))))
+                b.setIcon(QIcon(pil_pixmap(thumbnail(*pal,item,getattr(getattr(self,'settings',None),'icon_template','circle')))))
                 b.set_selected(item==self.icon and self.online_selected is None)
             else:
                 meta=self.online_meta.get(item) or self.iconify.metadata(item)
@@ -243,10 +243,10 @@ class StudioWindow(Discovery,Workflows,QMainWindow):
                 sprite=self.online_images.get(item)
                 if sprite:
                     from .engine import render_sprite
-                    key=(item,pal)
+                    key=(item,pal,self.template)
                     if key not in self.thumbnail_icons:
                         if len(self.thumbnail_icons)>500:self.thumbnail_icons.clear()
-                        self.thumbnail_icons[key]=QIcon(pil_pixmap(render_sprite(*pal,sprite).crop((44,0,88,44))))
+                        self.thumbnail_icons[key]=QIcon(pil_pixmap(render_sprite(*pal,self.artwork_variant(sprite),template=self.template).crop((44,0,88,44))))
                     b.setIcon(self.thumbnail_icons[key])
                 else:
                     b.setIcon(QIcon());b.set_selected(False)

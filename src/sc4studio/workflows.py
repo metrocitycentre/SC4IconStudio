@@ -8,7 +8,7 @@ from .online import Generator,processed_artwork
 from .credentials import Credentials
 from .categories import palette_for,CATEGORIES
 from .engine import render,render_sprite,CATALOG
-from .tracing import load_image,trace_image,sprite_preview
+from .tracing import load_image,trace_image,trace_variants,sprite_preview
 from .theme import pil_pixmap
 
 class Workflows:
@@ -18,7 +18,8 @@ class Workflows:
         self.generator=Generator();self.tasks=set();self.ai_state='Not checked'
         self.provider_ready=False;self.generating=False;self.generation_task=None;self._cooldown_notice=False;self.ai_check_revision=0
         self.imported_image=self.traced=self.colours=None
-        self.draw_cache=None
+        self.draw_cache=None;self.import_square=None;self.generated_square=None
+        self.draw_workspace.set_template(self.settings.icon_template)
         self.generated_original=None;self.generated=None;self.generated_colours=None;self.generated_colour_mode=False;self.current_image=None;self.closing=False;self.generation_revision=0;self.import_revision=0
         self.keep.toggled.connect(lambda _:self.refresh_preview())
         self.palette_import.changed.connect(self.refresh_preview)
@@ -42,6 +43,10 @@ class Workflows:
     def draw_changed(self):
         self.draw_cache=None
         if self.page==2:self.refresh_preview()
+    @property
+    def template(self):return self.settings.icon_template
+    def artwork_variant(self,sprite):
+        return getattr(sprite,'square',sprite) if self.template=='square' else sprite
     def draw_render(self):
         if self.draw_cache is None:
             try:self.draw_cache=self.draw_workspace.render()
@@ -105,22 +110,26 @@ class Workflows:
                 pal=self.palette_search.palette()
                 if pal and self.online_selected:
                     sprite=self.online_images.get(self.online_selected)
-                    if sprite:im=render_sprite(*pal,sprite)
-                elif pal and self.icon is not None:im=render(*pal,self.icon)
+                    if sprite:im=render_sprite(*pal,self.artwork_variant(sprite),template=self.template)
+                elif pal and self.icon is not None:im=render(*pal,self.icon,template=self.template)
             elif self.page==1:
                 pal=self.palette_import.palette()
-                if pal and self.traced:im=render_sprite(*pal,self.traced,self.colours if self.keep.isChecked() else None)
+                if pal and self.traced:
+                    sprite,colours=self.import_square if self.template=='square' and self.import_square else (self.traced,self.colours)
+                    im=render_sprite(*pal,sprite,colours if self.keep.isChecked() else None,template=self.template)
             elif self.page==2:
                 result=self.draw_render()
                 if result:
                     sprite,colours=result
-                    im=render_sprite(*self.palette_draw.palette(),sprite,colours if self.draw_workspace.colour.isChecked() else None)
+                    im=render_sprite(*self.palette_draw.palette(),sprite,colours if self.draw_workspace.colour.isChecked() else None,template=self.template)
                     from .engine import render_sprite as compose
                     from .theme import pil_pixmap
                     self.draw_workspace.actual_image.setPixmap(pil_pixmap(im.crop((44,0,88,44))))
             elif self.page==3:
                 pal=self.palette_generate.palette()
-                if pal and self.generated:im=render_sprite(*pal,self.generated,self.generated_colours if self.generated_colour_mode else None)
+                if pal and self.generated:
+                    sprite,colours=self.generated_square if self.template=='square' and self.generated_square else (self.generated,self.generated_colours)
+                    im=render_sprite(*pal,sprite,colours if self.generated_colour_mode else None,template=self.template)
         except (ValueError,IndexError) as e:
             self.log.warning('Preview failed type=%s',type(e).__name__);self.status_message('Preview failed','error')
         self.current_image=im;self.preview.set_image(im);self.game.set_image(im)
@@ -137,12 +146,12 @@ class Workflows:
         self.import_revision+=1;rev=self.import_revision
         def loaded(im):
             if rev!=self.import_revision:return
-            self.imported_image=im;self.traced=self.colours=None
+            self.imported_image=im;self.traced=self.colours=None;self.import_square=None
             self.original.setPixmap(pil_pixmap(im).scaled(self.original.size(),Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
             self.processed.setText('No trace');self.refresh_preview();self.log.info('Image imported');self.status_message('Image imported')
         self.task(lambda t:load_image(path),loaded,'Importing image…')
     def delete_import(self):
-        self.import_revision+=1;self.imported_image=self.traced=self.colours=None
+        self.import_revision+=1;self.imported_image=self.traced=self.colours=None;self.import_square=None
         self.draw_cache=None
         self.ipath.clear();self.original.setText('No image');self.processed.setText('No trace')
         self.refresh_preview();self.log.info('Import cleared')
@@ -151,14 +160,14 @@ class Workflows:
         image=self.imported_image.copy();rev=self.import_revision
         def done(result):
             if rev!=self.import_revision:return
-            self.traced,self.colours=result
+            (self.traced,self.colours),self.import_square=result
             self.processed.setPixmap(pil_pixmap(sprite_preview(self.traced)).scaled(self.processed.size(),Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.FastTransformation))
             self.refresh_preview();self.log.info('Image traced');self.status_message('Image processed')
-        self.task(lambda t:trace_image(image),done,'Tracing image…')
+        self.task(lambda t:trace_variants(image),done,'Tracing image…')
     def clear_generated(self,*_):
         self.generation_revision+=1
         if self.generation_task:self.generation_task.cancel()
-        self.generated_original=self.generated=self.generated_colours=None
+        self.generated_original=self.generated=self.generated_colours=None;self.generated_square=None
         self.gen_original.setText('No image');self.gen_trace.setText('No trace')
         self.gen_original.setChecked(False);self.gen_trace.setChecked(False)
         self.gen_original.setEnabled(False);self.gen_trace.setEnabled(False);self.gen_keep.setEnabled(False)
@@ -186,10 +195,11 @@ class Workflows:
         def work(t):
             image=self.generator.generate_raw(cfg,prompt,menu,secret,t)[0]
             t.check();sprite,colours=processed_artwork(image)
-            return image,sprite,colours
+            square=processed_artwork(image,square=True)
+            return image,sprite,colours,square
         def done(result):
             if rev!=self.generation_revision:return
-            image,self.generated,self.generated_colours=result;self.generated_original=image
+            image,self.generated,self.generated_colours,self.generated_square=result;self.generated_original=image
             self.gen_original.setEnabled(True);self.gen_trace.setEnabled(True);self.gen_keep.setEnabled(True)
             self.gen_original.setPixmap(pil_pixmap(image))
             self.gen_trace.setPixmap(pil_pixmap(sprite_preview(self.generated)))
@@ -240,7 +250,12 @@ class Workflows:
     def apply_settings(self,settings):
         try:settings.save();configure_logging(settings.logging)
         except OSError as e:QMessageBox.warning(self,'Settings',str(e));return False
-        self.settings=settings;self.start_ai();self.log.info('Settings saved');return True
+        previous=self.template
+        self.settings=settings
+        if previous!=self.template:
+            self.draw_workspace.set_template(self.template);self.invalidate_draw_cache()
+            self.thumbnail_icons.clear();self.refresh();self.refresh_preview()
+        self.start_ai();self.log.info('Settings saved');return True
     def shutdown(self):
         self.closing=True
         for t in list(self.tasks):t.cancel()

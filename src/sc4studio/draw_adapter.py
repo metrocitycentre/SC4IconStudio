@@ -15,7 +15,7 @@ def artwork_bounds(doc):
             rect=rect.united(b) if not rect.isNull() else b
     return rect
 
-def render_drawing(doc):
+def render_drawing(doc,square=False):
     image=QImage(112,112,QImage.Format.Format_RGBA8888);image.fill(Qt.GlobalColor.transparent)
     p=QPainter(image);p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.scale(112/256,112/256)
@@ -25,19 +25,19 @@ def render_drawing(doc):
         p.setOpacity(r['opacity']);p.setPen(item.pen());p.setBrush(item.brush());p.drawPath(item.path());p.restore()
     p.end()
     im=Image.frombytes('RGBA',(112,112),bytes(image.constBits()))
-    sprite=alpha_sprite(im.getchannel('A'))
+    sprite=alpha_sprite(im.getchannel('A'),square)
     small=im.resize((28,28),Image.Resampling.LANCZOS);col=bytearray(44*44*4)
     for y in range(28):
         for x in range(28):
-            if (x-14)**2+(y-14)**2<=196:
+            if square or (x-14)**2+(y-14)**2<=196:
                 k=((y+8)*44+x+8)*4;col[k:k+4]=bytes(small.getpixel((x,y)))
     return sprite,bytes(col)
 
-def fit_icon(doc):
+def fit_icon(doc,square=False):
     bounds=artwork_bounds(doc)
     if bounds.isEmpty():return
     # The bounding rectangle's corners fit inside the circular template guide.
-    scale=min(1e3,250/math.hypot(bounds.width(),bounds.height()))
+    scale=min(1e3,250/(max(bounds.width(),bounds.height()) if square else math.hypot(bounds.width(),bounds.height())))
     center=bounds.center()
     def apply(data):
         for r in data['objects']:

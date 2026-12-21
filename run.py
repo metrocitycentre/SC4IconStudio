@@ -77,6 +77,17 @@ if '--smoke-test' in sys.argv:
     shape=QPainterPath();shape.addEllipse(QRectF(72,72,112,112))
     doc.add(record(shape,'Smoke circle'));doc.history.undo();doc.history.redo()
     sprite,colours=render_drawing(doc);assert len(sprite)==3872
+    import copy
+    before=copy.deepcopy(doc.data)
+    start_ai=win.start_ai;win.start_ai=lambda:None
+    cfg=copy.copy(win.settings);cfg.icon_template='square'
+    assert win.apply_settings(cfg) and win.draw_workspace.view.square
+    assert doc.data==before
+    square_image=win.current_image
+    cfg=copy.copy(win.settings);cfg.icon_template='circle'
+    assert win.apply_settings(cfg) and not win.draw_workspace.view.square
+    win.start_ai=start_ai
+    assert doc.data==before and square_image.tobytes()!=win.current_image.tobytes()
     with tempfile.TemporaryDirectory() as folder:
         drawing=Path(folder)/'smoke.sc4draw';doc.save(drawing);doc.reset(doc.empty());doc.open(drawing)
         win.draw_changed();assert win.current_image is not None
@@ -96,7 +107,7 @@ if '--smoke-test' in sys.argv:
         if name=='About':assert d.egg_trigger
         d.close()
     assert not callback_errors, '\n'.join(callback_errors)
-    Path(sys.argv[sys.argv.index('--smoke-test')+1]).write_text(json.dumps({'status':'passed','python':sys.version,'icons':len(CATALOG['names']),'page_size':25,'checks':['render','trace','export','preview','single-generation','draw-toolbar-splitter','draw-edit-save-open-export','dialogs']}),encoding='utf-8')
+    Path(sys.argv[sys.argv.index('--smoke-test')+1]).write_text(json.dumps({'status':'passed','python':sys.version,'icons':len(CATALOG['names']),'page_size':25,'checks':['render','trace','export','preview','single-generation','draw-toolbar-splitter','circle-square-switch','draw-edit-save-open-export','dialogs']}),encoding='utf-8')
     win.close();sys.exit(0)
 if '--capture' in sys.argv:
     out=Path(sys.argv[sys.argv.index('--capture')+1]);out.mkdir(parents=True,exist_ok=True)

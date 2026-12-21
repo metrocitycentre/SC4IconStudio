@@ -16,7 +16,7 @@ SOURCE_NAMES = ('run.py', 'requirements.txt', 'requirements-build.txt', 'README.
                 'packaging/build-windows.ps1', 'packaging/package_release.py',
                 'packaging/scan-release.ps1', 'packaging/README.md',
                 '.github/workflows/windows-portable.yml', 'docs/USER-GUIDE.md',
-                'docs/DRAW-TOOLBAR-REFINEMENT.md', 'docs/SECURITY-INVESTIGATION.md', 'docs/original-inventory.json', 'docs/RC-VALIDATION.md')
+                'docs/DRAW-TOOLBAR-REFINEMENT.md', 'docs/ICON-TEMPLATES.md', 'docs/SECURITY-INVESTIGATION.md', 'docs/original-inventory.json', 'docs/RC-VALIDATION.md')
 EXE = 'SC4 Icon Studio.exe'
 
 def digest(data):

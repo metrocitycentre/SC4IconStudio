@@ -79,6 +79,11 @@ class Cache:
 ID=re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*:[a-z0-9]+(?:-[a-z0-9]+)*$')
 LICENSES={'MIT','Apache-2.0','ISC','CC0-1.0','BSD-2-Clause','BSD-3-Clause','CC-BY-4.0'}
 
+class Artwork(bytes):
+    """Legacy circle sprite with a separately rendered square variant."""
+    def __new__(cls,circle,square):
+        obj=super().__new__(cls,circle);obj.square=square;return obj
+
 class Iconify:
     base='https://api.iconify.design'
     def __init__(self,cache=None):self.cache=cache or Cache()
@@ -115,13 +120,13 @@ class Iconify:
         if not ID.fullmatch(ident):raise ValueError('Invalid icon identifier.')
         prefix,name=ident.split(':')
         svg=self.cached('/'+prefix+'/'+name+'.svg',14*86400,task)
-        try:sprite=svg_sprite(svg)
+        try:sprite=Artwork(svg_sprite(svg),svg_sprite(svg,square=True))
         except ValueError as exc:
             log.warning('Iconify artwork failed id=%s collection=%s reason=%s',ident,prefix,exc);raise
         log.info('Iconify artwork processed id=%s',ident)
         return sprite
 
-def svg_sprite(data):
+def svg_sprite(data,square=False):
     """Normalize a safe monochrome Iconify document or fragment for Qt SVG."""
     if isinstance(data,str):data=data.encode()
     data=re.sub(br'^\s*<\?xml\s+version=[^?]*\?>',b'',data,count=1,flags=re.I)
@@ -231,19 +236,19 @@ def svg_sprite(data):
     p=QPainter(image);renderer.render(p,QRectF((112-ww)/2,(112-hh)/2,ww,hh));p.end()
     image=image.convertToFormat(QImage.Format.Format_RGBA8888)
     alpha=Image.frombytes('RGBA',(112,112),bytes(image.constBits())).getchannel('A')
-    return alpha_sprite(alpha)
+    return alpha_sprite(alpha,square)
 
-def alpha_sprite(alpha):
+def alpha_sprite(alpha,square=False):
     # Match the existing 28-pixel foreground area without stretching the source.
     alpha=alpha.resize((28,28),Image.Resampling.LANCZOS)
     sp=bytearray(3872)
     for y in range(28):
         for x in range(28):
-            if (x-14)**2+(y-14)**2<=196:sp[((y+8)*44+x+8)*2]=alpha.getpixel((x,y))
+            if square or (x-14)**2+(y-14)**2<=196:sp[((y+8)*44+x+8)*2]=alpha.getpixel((x,y))
     if sum(sp[::2])<1000:raise ValueError('No usable silhouette.')
     for y in range(44):
         for x in range(44):
-            if (x-22)**2+(y-22)**2>196:continue
+            if not square and (x-22)**2+(y-22)**2>196:continue
             a=sum(sp[((y-2+j)*44+x-1+i)*2] for j in (-1,0,1) for i in (-1,0,1) if 0<=x-1+i<44 and 0<=y-2+j<44)
             sp[(y*44+x)*2+1]=a*72//900
     return bytes(sp)
@@ -321,7 +326,7 @@ class Generator:
                 raise ValueError('Provider did not return a supported image.') from None
         return images[:1]
 
-def processed_artwork(image):
+def processed_artwork(image,square=False):
     """Fit the foreground and its original colours with identical geometry."""
     from PIL import ImageChops
     rgba=image.convert('RGBA');rgba.thumbnail((256,256))
@@ -344,9 +349,9 @@ def processed_artwork(image):
     out=bytearray(44*44*4)
     for y in range(28):
         for x in range(28):
-            if (x-14)**2+(y-14)**2<=196:
+            if square or (x-14)**2+(y-14)**2<=196:
                 k=((y+8)*44+x+8)*4;out[k:k+4]=bytes(colour.getpixel((x,y)))
-    return alpha_sprite(canvas),bytes(out)
+    return alpha_sprite(canvas,square),bytes(out)
 
 def process_candidate(image):
     return processed_artwork(image)[0]
