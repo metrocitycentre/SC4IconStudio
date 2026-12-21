@@ -1,6 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Join-Path $env:RUNNER_TEMP 'sc4-audit'
 New-Item -ItemType Directory -Force $root | Out-Null
+foreach ($label in @('blocked','previous')) { Move-Item (Join-Path (Get-Location) $label) (Join-Path $root $label) }
 $report = [ordered]@{ archives = @(); scans = @() }
 foreach ($label in @('blocked','previous')) {
     $dir = Join-Path $root $label
