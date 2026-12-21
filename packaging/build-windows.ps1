@@ -29,6 +29,12 @@ $argsList = $argsList[0..($argsList.Count-2)] + $themeArgs + 'run.py'
 & $Python @argsList
 if ($LASTEXITCODE -ne 0) { throw 'Nuitka build failed' }
 $dist = Join-Path $build 'run.dist'
+# Qt's optional PDF image plugin requires Qt6Pdf, which this application
+# does not use or bundle. Do not ship a plugin with a missing dependency.
+$pdfPlugin = Join-Path $dist 'PySide6/qt-plugins/imageformats/qpdf.dll'
+if (Test-Path -LiteralPath $pdfPlugin) {
+    Remove-Item -LiteralPath $pdfPlugin
+}
 & $Python packaging/package_release.py --standalone $dist --output $out
 if ($LASTEXITCODE -ne 0) { throw 'Release validation failed' }
 Write-Output "Release output: $out"

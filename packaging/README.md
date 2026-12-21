@@ -13,3 +13,11 @@ py -3.15 -m venv .venv
 Nuitka builds a standalone directory with MSVC. No UPX, one-file launcher or executable packer is used. A fresh temporary build directory prevents stale files entering the ZIP. The packaging script checks PE architecture, rejects unexpected executables and scripts, tests ZIP integrity and writes SHA-256 hashes. It also creates the independent source ZIP from an explicit allowlist. The XML build report stays outside the distribution.
 
 The Windows workflow runs the compiled executable at three Qt scale factors, scans the release locally with Defender when available, and publishes the two ZIPs and hash manifest separately. A valid code-signing certificate is required for Authenticode signing. No certificate or private key is included.
+
+The portable folder contains the compiled application, CPython runtime, Qt
+libraries and plugins, and Python extension modules. Keep the entire extracted
+folder together. The unused PDF image plugin is removed because its Qt PDF
+dependency is not bundled. Packaging checks the Python runtime and required
+Qt plugins explicitly. CI launches with a system-only PATH and without
+Python or Qt environment overrides. This does not replace testing on clean
+Windows 10 and Windows 11 desktops.

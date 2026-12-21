@@ -64,6 +64,9 @@ jobs:
           $oldPath = $env:PATH
           try {
             $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+            foreach ($name in @('PYTHONHOME','PYTHONPATH','VIRTUAL_ENV','QT_PLUGIN_PATH','QT_QPA_PLATFORM_PLUGIN_PATH')) {
+              Remove-Item "Env:$name" -ErrorAction SilentlyContinue
+            }
             foreach ($scale in @('1','1.25','1.5')) {
               $env:QT_SCALE_FACTOR = $scale
               $env:SC4_STUDIO_HOME = Join-Path $env:RUNNER_TEMP "sc4-portable-test-$scale"

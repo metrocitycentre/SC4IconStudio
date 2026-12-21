@@ -90,7 +90,10 @@ def main():
     names = {p.relative_to(dist).as_posix().lower() for p in files}
     for required in [EXE, 'assets/icons/catalog.json', 'assets/icons/sprites.dat',
                      'assets/theme/mcc-studio.ico', 'assets/theme/banner-blended.png',
-                     'assets/theme/wordmark-white.webp', 'qt6core.dll', 'qt6widgets.dll']:
+                     'assets/theme/wordmark-white.webp', 'qt6core.dll', 'qt6widgets.dll',
+                     'python315.dll', 'PySide6/QtCore.pyd', 'PySide6/QtSvg.pyd',
+                     'PySide6/qt-plugins/platforms/qwindows.dll',
+                     'PySide6/qt-plugins/imageformats/qsvg.dll']:
         if required.lower() not in names:
             raise ValueError('Missing runtime file: ' + required)
     source = out / 'SC4-Icon-Studio-v0.4.0-RC-Source.zip'
