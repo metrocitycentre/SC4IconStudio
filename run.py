@@ -64,7 +64,16 @@ if '--smoke-test' in sys.argv:
     from PySide6.QtCore import QRectF
     from sc4studio.draw_model import record
     from sc4studio.draw_adapter import render_drawing
-    doc=win.draw_workspace.document
+    workspace=win.draw_workspace
+    from sc4studio.draw_workspace import TOOLS
+    for tool in TOOLS:
+        workspace.tool_buttons[tool].click()
+        assert workspace.view.tool==tool and workspace.tool_buttons[tool].isChecked()
+    workspace.tool_buttons['Select'].click()
+    assert workspace.splitter.count()==3
+    workspace.commands['Zoom In'].click()
+    workspace.commands['Fit Canvas'].click()
+    doc=workspace.document
     shape=QPainterPath();shape.addEllipse(QRectF(72,72,112,112))
     doc.add(record(shape,'Smoke circle'));doc.history.undo();doc.history.redo()
     sprite,colours=render_drawing(doc);assert len(sprite)==3872
@@ -87,7 +96,7 @@ if '--smoke-test' in sys.argv:
         if name=='About':assert d.egg_trigger
         d.close()
     assert not callback_errors, '\n'.join(callback_errors)
-    Path(sys.argv[sys.argv.index('--smoke-test')+1]).write_text(json.dumps({'status':'passed','python':sys.version,'icons':len(CATALOG['names']),'page_size':25,'checks':['render','trace','export','preview','single-generation','draw-edit-save-open-export','dialogs']}),encoding='utf-8')
+    Path(sys.argv[sys.argv.index('--smoke-test')+1]).write_text(json.dumps({'status':'passed','python':sys.version,'icons':len(CATALOG['names']),'page_size':25,'checks':['render','trace','export','preview','single-generation','draw-toolbar-splitter','draw-edit-save-open-export','dialogs']}),encoding='utf-8')
     win.close();sys.exit(0)
 if '--capture' in sys.argv:
     out=Path(sys.argv[sys.argv.index('--capture')+1]);out.mkdir(parents=True,exist_ok=True)
