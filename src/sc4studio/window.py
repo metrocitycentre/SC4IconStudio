@@ -123,7 +123,7 @@ class StudioWindow(Discovery,Workflows,QMainWindow):
         self.search.setPlaceholderText('Search built-in and online icons…')
         self.search.setClearButtonEnabled(True);cl.addWidget(self.search);r.addWidget(col,1)
         self.search.returnPressed.connect(self.search_online)
-        r=row();l.addLayout(r);r.addStretch()
+        r=row();l.addLayout(r)
         self.online_toggle=Toggle('Include Online Results');r.addWidget(self.online_toggle)
         r.addWidget(Help('online'));r.addStretch()
         self.count=QLabel('');self.count.setFixedWidth(165);self.count.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter);r.addWidget(self.count);self.page_count=QLabel('');self.page_count.setFixedWidth(100);self.page_count.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter);r.addWidget(self.page_count)

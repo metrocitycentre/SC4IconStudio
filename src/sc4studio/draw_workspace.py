@@ -31,6 +31,13 @@ class DrawingView(QGraphicsView):
 class DrawingWorkspace(QWidget):
     def __init__(self):
         super().__init__();self.document=DrawingDocument();self.view=DrawingView(self.document)
+        self.setStyleSheet('''
+            QPushButton:disabled { background: #17324e; color: #a1b4c9;
+                border: 1px solid #365878; border-radius: 5px; padding: 5px 9px; }
+            QGroupBox { border: 1px solid #365878; border-radius: 7px;
+                margin-top: 12px; padding-top: 6px; }
+            QGroupBox::title { subcontrol-origin: margin; left: 8px; }
+        ''')
         outer=QVBoxLayout(self);outer.setContentsMargins(12,12,12,12)
         outer.addWidget(QLabel('Drawing workspace · foundation'))
         row=QHBoxLayout();outer.addLayout(row,1)
