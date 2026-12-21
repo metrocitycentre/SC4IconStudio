@@ -39,12 +39,19 @@ if '--smoke-test' in sys.argv:
     win.palette_search.restore('Zoning Commercial','High Wealth')
     win.search.setText('Office');win.select_tile(0);app.processEvents()
     assert win.current_image and win.current_image.size==(176,44)
-    from PySide6.QtCore import QPoint,Qt
-    from PySide6.QtTest import QTest
-    point=win.game.icon_rect().center().toPoint()
-    QTest.mouseMove(win.game,point);assert win.game.state()==3
-    QTest.mousePress(win.game,Qt.MouseButton.LeftButton,pos=point);assert win.game.state()==2
-    QTest.mouseRelease(win.game,Qt.MouseButton.LeftButton,pos=point)
+    from PySide6.QtCore import QEvent,QPointF,Qt
+    from PySide6.QtGui import QMouseEvent
+    point=win.game.icon_rect().center()
+    def mouse_event(kind,button,buttons):
+        event=QMouseEvent(kind,point,QPointF(win.game.mapToGlobal(point.toPoint())),button,buttons,Qt.KeyboardModifier.NoModifier)
+        QApplication.sendEvent(win.game,event)
+    # Send Qt events directly: offscreen platforms cannot reliably move the OS cursor.
+    mouse_event(QEvent.Type.MouseMove,Qt.MouseButton.NoButton,Qt.MouseButton.NoButton)
+    assert win.game.state()==3
+    mouse_event(QEvent.Type.MouseButtonPress,Qt.MouseButton.LeftButton,Qt.MouseButton.LeftButton)
+    assert win.game.state()==2
+    mouse_event(QEvent.Type.MouseButtonRelease,Qt.MouseButton.LeftButton,Qt.MouseButton.NoButton)
+    assert win.game.state()==3
     app.processEvents();assert not win.game.grab().isNull()
     with tempfile.TemporaryDirectory() as folder:
         win.settings.output=folder;win.save_png()

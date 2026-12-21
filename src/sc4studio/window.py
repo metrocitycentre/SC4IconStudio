@@ -36,7 +36,7 @@ class FullTabBar(QTabBar):
 class PaletteSelector(QWidget):
     changed=Signal()
     def __init__(self):
-        super().__init__();r=row();self.setLayout(r)
+        super().__init__();r=row();r.setContentsMargins(0,0,0,0);self.setLayout(r)
         a=QWidget();al=layout_col(a,0,3);al.addWidget(caption('Main Menu','main'))
         self.main=MetroCombo();self.main.setMinimumHeight(32);self.main.addItems([c.name for c in CATEGORIES]);al.addWidget(self.main)
         r.addWidget(a,1)

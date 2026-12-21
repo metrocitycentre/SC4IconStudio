@@ -57,10 +57,17 @@ class UITests(unittest.TestCase):
                 self.assertTrue(0<=s<len(CATALOG['menus'][m]['submenus']))
     def test_preview_interactions(self):
         w=self.w;w.palette_search.restore('Civic','Police');w.select_tile(0)
-        game=w.game;self.app.processEvents();point=game.icon_rect().center().toPoint()
-        QTest.mouseMove(game,point);self.assertEqual(game.state(),3)
-        QTest.mousePress(game,Qt.MouseButton.LeftButton,pos=point);self.assertEqual(game.state(),2)
-        QTest.mouseRelease(game,Qt.MouseButton.LeftButton,pos=point)
+        from PySide6.QtCore import QEvent,QPointF
+        from PySide6.QtGui import QMouseEvent
+        game=w.game;self.app.processEvents();point=game.icon_rect().center()
+        def send(kind,button,buttons):
+            event=QMouseEvent(kind,point,QPointF(game.mapToGlobal(point.toPoint())),button,buttons,Qt.KeyboardModifier.NoModifier)
+            self.app.sendEvent(game,event)
+        send(QEvent.Type.MouseMove,Qt.MouseButton.NoButton,Qt.MouseButton.NoButton)
+        self.assertEqual(game.state(),3)
+        send(QEvent.Type.MouseButtonPress,Qt.MouseButton.LeftButton,Qt.MouseButton.LeftButton)
+        self.assertEqual(game.state(),2)
+        send(QEvent.Type.MouseButtonRelease,Qt.MouseButton.LeftButton,Qt.MouseButton.NoButton)
         self.assertEqual(game.state(),3)
         self.assertIsNotNone(game.image)
         self.assertFalse(game.grab().isNull())
