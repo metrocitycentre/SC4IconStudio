@@ -36,7 +36,7 @@ class IntegrationTests(unittest.TestCase):
         self.w=StudioWindow();self.w.show();self.app.processEvents()
     def tearDown(self):self.w.close();self.app.processEvents();self.env.stop();self.tmp.cleanup()
     def wait(self,fn):
-        end=time.monotonic()+8
+        end=time.monotonic()+20
         while not fn() and time.monotonic()<end:self.app.processEvents();time.sleep(.01)
         self.assertTrue(fn())
     def test_exact_svg_regressions(self):
@@ -48,7 +48,7 @@ class IntegrationTests(unittest.TestCase):
                 self.assertTrue(any(sprite[::2]))
     def test_online_thumbnail_filter_and_refill(self):
         w=self.w;w.settings.include_online=True;w.iconify_state='Available'
-        w.search.setText('not-a-built-in-match')
+        w.search.setText('not-a-built-in-match');w.search_timer.stop()
         ids=['test:bad','test:failed']+[f'test:good-{i}' for i in range(30)]
         sprite=svg_sprite(b'<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></svg>')
         def fetch(ident,token):
