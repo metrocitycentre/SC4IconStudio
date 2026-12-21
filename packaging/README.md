@@ -1,5 +1,15 @@
-# Windows icon handoff
+# Windows release build
 
-The Phase B prototype uses the MCC icon through Qt and sets a Windows AppUserModelID. The multi-resolution icon is `assets/theme/mcc-studio.ico`.
+Use Windows 11 x64, 64-bit Python 3.15 and the Visual Studio C++ build tools. Create a fresh virtual environment, install the pinned runtime and build requirements from official PyPI, and run the tests.
 
-For the future Phase E Nuitka standalone build, include `--windows-icon-from-ico=assets/theme/mcc-studio.ico` and bundle the `assets` directory. Test the executable's Explorer, taskbar and title-bar icons on Windows 11. No compiled executable is produced in Phase B.
+```powershell
+py -3.15 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --index-url https://pypi.org/simple --only-binary=:all: -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install --index-url https://pypi.org/simple -r requirements-build.txt
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\packaging\build-windows.ps1 -Python .\.venv\Scripts\python.exe -OutputRoot dist-release
+```
+
+Nuitka builds a standalone directory with MSVC. No UPX, one-file launcher or executable packer is used. A fresh temporary build directory prevents stale files entering the ZIP. The packaging script checks PE architecture, rejects unexpected executables and scripts, tests ZIP integrity and writes SHA-256 hashes. It also creates the independent source ZIP from an explicit allowlist. The XML build report stays outside the distribution.
+
+The Windows workflow runs the compiled executable at three Qt scale factors, scans the release locally with Defender when available, and publishes the two ZIPs and hash manifest separately. A valid code-signing certificate is required for Authenticode signing. No certificate or private key is included.

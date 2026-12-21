@@ -16,61 +16,76 @@ jobs:
           python-version: '3.15'
           architecture: x64
           allow-prereleases: true
-      - name: Install dependencies
+      - name: Install pinned dependencies from PyPI
+        shell: pwsh
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install --only-binary=:all: -r requirements.txt
-          python -m pip install nuitka==4.4.4 ordered-set zstandard
-      - name: Run tests
+          python -m pip install --index-url https://pypi.org/simple --only-binary=:all: --report "$env:RUNNER_TEMP/runtime-pip.json" -r requirements.txt
+          if ($LASTEXITCODE) { throw 'Runtime installation failed' }
+          python -m pip install --index-url https://pypi.org/simple --report "$env:RUNNER_TEMP/build-pip.json" -r requirements-build.txt
+          if ($LASTEXITCODE) { throw 'Build installation failed' }
+          foreach ($report in @('runtime-pip.json','build-pip.json')) {
+            $data = Get-Content (Join-Path $env:RUNNER_TEMP $report) | ConvertFrom-Json
+            foreach ($pkg in $data.install) {
+              $url = [uri]$pkg.download_info.url
+              if ($url.Host -ne 'files.pythonhosted.org') { throw "Unexpected package host $($url.Host)" }
+              Write-Output "$($pkg.metadata.name) $($pkg.metadata.version) $($pkg.download_info.archive_info.hashes.sha256)"
+            }
+          }
+      - name: Run source regression tests
         env:
           QT_QPA_PLATFORM: offscreen
           SC4_STUDIO_HOME: ${{ runner.temp }}/sc4-test
         run: python -m unittest discover -s tests -v
-      - name: Build standalone
-        env:
-          PYTHONPATH: src
-        run: >-
-          python -m nuitka --standalone --lto=no --enable-plugin=pyside6
-          --assume-yes-for-downloads --windows-console-mode=disable
-          --windows-icon-from-ico=assets/theme/mcc-studio.ico
-          --windows-company-name="The Regional Municipality of Metropolitan City Centre"
-          --windows-product-name="SC4 Icon Studio"
-          --windows-file-version=0.4.0.0 --windows-product-version=0.4.0.0
-          --output-filename="SC4 Icon Studio.exe"
-          --include-data-dir=assets/icons=assets/icons
-          --include-data-dir=assets/theme=assets/theme
-          --include-data-dir=assets/easter-egg=assets/easter-egg
-          --output-dir=build run.py
-      - name: Test portable executable outside the workspace
+      - name: Build and package standalone
+        shell: pwsh
+        run: ./packaging/build-windows.ps1 -OutputRoot dist-release
+      - name: Scan release archives and extracted files
+        shell: pwsh
+        run: |
+          $zip = (Get-Item 'dist-release/*Win64.zip').FullName
+          $src = (Get-Item 'dist-release/*Source.zip').FullName
+          ./packaging/scan-release.ps1 -Path $zip
+          ./packaging/scan-release.ps1 -Path $src
+          $portable = Join-Path $env:RUNNER_TEMP 'sc4-verified-portable'
+          Expand-Archive $zip $portable
+          ./packaging/scan-release.ps1 -Path $portable
+          $exe = Join-Path $portable 'SC4 Icon Studio.exe'
+          $sig = Get-AuthenticodeSignature $exe
+          Write-Output "Authenticode status: $($sig.Status)"
+          Get-FileHash $zip,$src,$exe -Algorithm SHA256 | Format-List
+          Get-Content dist-release/SHA256-MANIFEST.json | Select-Object -First 8
+      - name: Test packaged executable at three scale factors
         shell: pwsh
         env:
           QT_QPA_PLATFORM: offscreen
-          SC4_STUDIO_HOME: ${{ runner.temp }}/sc4-standalone-test
         run: |
-          $portable = Join-Path $env:RUNNER_TEMP 'sc4-portable-rc'
-          Copy-Item 'build/run.dist' $portable -Recurse
+          $portable = Join-Path $env:RUNNER_TEMP 'sc4-verified-portable'
           $exe = Join-Path $portable 'SC4 Icon Studio.exe'
           $oldPath = $env:PATH
           try {
             $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
             foreach ($scale in @('1','1.25','1.5')) {
               $env:QT_SCALE_FACTOR = $scale
-              $env:SC4_STUDIO_HOME = Join-Path $env:RUNNER_TEMP "sc4-standalone-test-$scale"
+              $env:SC4_STUDIO_HOME = Join-Path $env:RUNNER_TEMP "sc4-portable-test-$scale"
               $result = Join-Path $env:RUNNER_TEMP "smoke-$scale.json"
               $process = Start-Process $exe -ArgumentList @('--smoke-test', $result) -WorkingDirectory $env:RUNNER_TEMP -Wait -PassThru
-              if (Test-Path "$result.error.txt") { Get-Content "$result.error.txt"; throw "Qt exception in smoke test" }
-              if ($process.ExitCode -ne 0 -or !(Test-Path $result)) { throw "Standalone smoke failed at $scale" }
+              if (Test-Path "$result.error.txt") { Get-Content "$result.error.txt"; throw 'Qt exception in smoke test' }
+              if ($process.ExitCode -ne 0 -or !(Test-Path $result)) { throw "Portable smoke failed at $scale" }
               Get-Content $result
             }
           } finally {
             $env:PATH = $oldPath
             Remove-Item Env:QT_SCALE_FACTOR -ErrorAction SilentlyContinue
           }
-      - name: Package
-        shell: pwsh
-        run: Compress-Archive -Path 'build/run.dist/*' -DestinationPath 'SC4IconStudio-v0.4.0-RC-Windows-x64.zip'
       - uses: actions/upload-artifact@v4
         with:
-          name: SC4IconStudio-v0.4.0-RC-Windows-x64
-          path: SC4IconStudio-v0.4.0-RC-Windows-x64.zip
+          name: SC4-Icon-Studio-v0.4.0-RC-Source
+          path: dist-release/*Source.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SC4-Icon-Studio-v0.4.0-RC-Win64
+          path: |
+            dist-release/*Win64.zip
+            dist-release/SHA256-MANIFEST.json
           if-no-files-found: error

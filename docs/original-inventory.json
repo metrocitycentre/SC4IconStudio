@@ -1,0 +1,1245 @@
+[
+  {
+    "label": "blocked",
+    "name": "SC4IconStudio-v0.4.0-RC-Windows-x64.zip",
+    "sha256": "F17D338782079FFD009926DE108AE214DCA8C13C1EC69BAA68B2054CD2452258",
+    "entries": [
+      {
+        "path": "assets/easter-egg/ee_01.webp",
+        "size": 34100,
+        "compressed": 33967
+      },
+      {
+        "path": "assets/easter-egg/ee_02.webp",
+        "size": 24824,
+        "compressed": 24684
+      },
+      {
+        "path": "assets/easter-egg/ee_03.webp",
+        "size": 67304,
+        "compressed": 67183
+      },
+      {
+        "path": "assets/easter-egg/ee_04.webp",
+        "size": 53676,
+        "compressed": 53550
+      },
+      {
+        "path": "assets/easter-egg/ee_05.webp",
+        "size": 88330,
+        "compressed": 88212
+      },
+      {
+        "path": "assets/easter-egg/ee_06.webp",
+        "size": 104216,
+        "compressed": 104107
+      },
+      {
+        "path": "assets/icons/background.rgba",
+        "size": 30976,
+        "compressed": 1119
+      },
+      {
+        "path": "assets/icons/catalog.json",
+        "size": 9340,
+        "compressed": 2210
+      },
+      {
+        "path": "assets/icons/ring0.rgba",
+        "size": 30976,
+        "compressed": 4235
+      },
+      {
+        "path": "assets/icons/ring1.rgba",
+        "size": 30976,
+        "compressed": 4288
+      },
+      {
+        "path": "assets/icons/ring2.rgba",
+        "size": 30976,
+        "compressed": 4304
+      },
+      {
+        "path": "assets/icons/ring3.rgba",
+        "size": 30976,
+        "compressed": 4271
+      },
+      {
+        "path": "assets/icons/ring4.rgba",
+        "size": 30976,
+        "compressed": 4278
+      },
+      {
+        "path": "assets/icons/ringCommercial.rgba",
+        "size": 30976,
+        "compressed": 4259
+      },
+      {
+        "path": "assets/icons/ringIndustrial.rgba",
+        "size": 30976,
+        "compressed": 4268
+      },
+      {
+        "path": "assets/icons/sprites.dat",
+        "size": 906048,
+        "compressed": 151509
+      },
+      {
+        "path": "assets/theme/banner-blended.png",
+        "size": 115335,
+        "compressed": 115375
+      },
+      {
+        "path": "assets/theme/banner-source.png",
+        "size": 112520,
+        "compressed": 112555
+      },
+      {
+        "path": "assets/theme/banner.png",
+        "size": 113572,
+        "compressed": 113607
+      },
+      {
+        "path": "assets/theme/check.svg",
+        "size": 186,
+        "compressed": 142
+      },
+      {
+        "path": "assets/theme/choose.svg",
+        "size": 228,
+        "compressed": 148
+      },
+      {
+        "path": "assets/theme/clear.svg",
+        "size": 169,
+        "compressed": 139
+      },
+      {
+        "path": "assets/theme/exit.svg",
+        "size": 206,
+        "compressed": 156
+      },
+      {
+        "path": "assets/theme/folder.svg",
+        "size": 216,
+        "compressed": 159
+      },
+      {
+        "path": "assets/theme/image.svg",
+        "size": 297,
+        "compressed": 201
+      },
+      {
+        "path": "assets/theme/info.svg",
+        "size": 243,
+        "compressed": 173
+      },
+      {
+        "path": "assets/theme/mail.svg",
+        "size": 257,
+        "compressed": 174
+      },
+      {
+        "path": "assets/theme/mcc-chainlink.webp",
+        "size": 21706,
+        "compressed": 21418
+      },
+      {
+        "path": "assets/theme/mcc-studio-128.png",
+        "size": 17127,
+        "compressed": 17137
+      },
+      {
+        "path": "assets/theme/mcc-studio-16.png",
+        "size": 872,
+        "compressed": 877
+      },
+      {
+        "path": "assets/theme/mcc-studio-24.png",
+        "size": 1685,
+        "compressed": 1690
+      },
+      {
+        "path": "assets/theme/mcc-studio-256.png",
+        "size": 40276,
+        "compressed": 40231
+      },
+      {
+        "path": "assets/theme/mcc-studio-32.png",
+        "size": 2483,
+        "compressed": 2488
+      },
+      {
+        "path": "assets/theme/mcc-studio-48.png",
+        "size": 4771,
+        "compressed": 4776
+      },
+      {
+        "path": "assets/theme/mcc-studio-64.png",
+        "size": 7064,
+        "compressed": 7069
+      },
+      {
+        "path": "assets/theme/mcc-studio-master.png",
+        "size": 228354,
+        "compressed": 225452
+      },
+      {
+        "path": "assets/theme/mcc-studio.ico",
+        "size": 74396,
+        "compressed": 74186
+      },
+      {
+        "path": "assets/theme/metropolitan-art.png",
+        "size": 52769,
+        "compressed": 49011
+      },
+      {
+        "path": "assets/theme/mountain.svg",
+        "size": 234,
+        "compressed": 171
+      },
+      {
+        "path": "assets/theme/pen.svg",
+        "size": 265,
+        "compressed": 193
+      },
+      {
+        "path": "assets/theme/refresh.svg",
+        "size": 267,
+        "compressed": 187
+      },
+      {
+        "path": "assets/theme/save.svg",
+        "size": 232,
+        "compressed": 168
+      },
+      {
+        "path": "assets/theme/search.svg",
+        "size": 200,
+        "compressed": 153
+      },
+      {
+        "path": "assets/theme/settings.svg",
+        "size": 281,
+        "compressed": 199
+      },
+      {
+        "path": "assets/theme/sidebar-source.png",
+        "size": 58740,
+        "compressed": 58760
+      },
+      {
+        "path": "assets/theme/sidebar.png",
+        "size": 59477,
+        "compressed": 59497
+      },
+      {
+        "path": "assets/theme/sparkle.svg",
+        "size": 289,
+        "compressed": 202
+      },
+      {
+        "path": "assets/theme/studio.ico",
+        "size": 80037,
+        "compressed": 79909
+      },
+      {
+        "path": "assets/theme/wordmark-white.webp",
+        "size": 8720,
+        "compressed": 8482
+      },
+      {
+        "path": "assets/theme/wordmark.png",
+        "size": 11880,
+        "compressed": 11885
+      },
+      {
+        "path": "PIL/_avif.pyd",
+        "size": 7890944,
+        "compressed": 4395704
+      },
+      {
+        "path": "PIL/_imaging.pyd",
+        "size": 2654208,
+        "compressed": 1071027
+      },
+      {
+        "path": "PIL/_imagingcms.pyd",
+        "size": 272384,
+        "compressed": 125923
+      },
+      {
+        "path": "PIL/_imagingft.pyd",
+        "size": 2247168,
+        "compressed": 1063412
+      },
+      {
+        "path": "PIL/_webp.pyd",
+        "size": 415744,
+        "compressed": 218526
+      },
+      {
+        "path": "PySide6/qt-plugins/",
+        "size": 0,
+        "compressed": 0
+      },
+      {
+        "path": "PySide6/QtCore.pyd",
+        "size": 3518776,
+        "compressed": 1256222
+      },
+      {
+        "path": "PySide6/QtGui.pyd",
+        "size": 3940664,
+        "compressed": 1409136
+      },
+      {
+        "path": "PySide6/QtNetwork.pyd",
+        "size": 1040184,
+        "compressed": 371309
+      },
+      {
+        "path": "PySide6/QtSvg.pyd",
+        "size": 116536,
+        "compressed": 51214
+      },
+      {
+        "path": "PySide6/QtWidgets.pyd",
+        "size": 4910904,
+        "compressed": 1568053
+      },
+      {
+        "path": "PySide6/qt-plugins/iconengines/qsvgicon.dll",
+        "size": 72504,
+        "compressed": 35621
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qgif.dll",
+        "size": 45368,
+        "compressed": 24941
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qicns.dll",
+        "size": 56632,
+        "compressed": 29859
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qico.dll",
+        "size": 46392,
+        "compressed": 25057
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qjpeg.dll",
+        "size": 592184,
+        "compressed": 206981
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qpdf.dll",
+        "size": 42296,
+        "compressed": 22214
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qsvg.dll",
+        "size": 39736,
+        "compressed": 21242
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qtga.dll",
+        "size": 38712,
+        "compressed": 20637
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qtiff.dll",
+        "size": 991544,
+        "compressed": 353920
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qwbmp.dll",
+        "size": 36664,
+        "compressed": 19606
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qwebp.dll",
+        "size": 565048,
+        "compressed": 285577
+      },
+      {
+        "path": "PySide6/qt-plugins/platforms/qdirect2d.dll",
+        "size": 1083704,
+        "compressed": 483421
+      },
+      {
+        "path": "PySide6/qt-plugins/platforms/qminimal.dll",
+        "size": 62264,
+        "compressed": 25416
+      },
+      {
+        "path": "PySide6/qt-plugins/platforms/qoffscreen.dll",
+        "size": 111416,
+        "compressed": 48509
+      },
+      {
+        "path": "PySide6/qt-plugins/platforms/qwindows.dll",
+        "size": 1004344,
+        "compressed": 447829
+      },
+      {
+        "path": "PySide6/qt-plugins/styles/qmodernwindowsstyle.dll",
+        "size": 240440,
+        "compressed": 114117
+      },
+      {
+        "path": "PySide6/qt-plugins/tls/qcertonlybackend.dll",
+        "size": 103736,
+        "compressed": 48742
+      },
+      {
+        "path": "PySide6/qt-plugins/tls/qopensslbackend.dll",
+        "size": 315192,
+        "compressed": 133079
+      },
+      {
+        "path": "PySide6/qt-plugins/tls/qschannelbackend.dll",
+        "size": 244536,
+        "compressed": 109734
+      },
+      {
+        "path": "shiboken6/msvcp140_1.dll",
+        "size": 27448,
+        "compressed": 15117
+      },
+      {
+        "path": "shiboken6/msvcp140_2.dll",
+        "size": 271672,
+        "compressed": 110123
+      },
+      {
+        "path": "shiboken6/msvcp140_codecvt_ids.dll",
+        "size": 23352,
+        "compressed": 13682
+      },
+      {
+        "path": "shiboken6/msvcp140.dll",
+        "size": 549176,
+        "compressed": 187715
+      },
+      {
+        "path": "shiboken6/Shiboken.pyd",
+        "size": 33080,
+        "compressed": 18474
+      },
+      {
+        "path": "_bz2.pyd",
+        "size": 86240,
+        "compressed": 46418
+      },
+      {
+        "path": "_ctypes.pyd",
+        "size": 144608,
+        "compressed": 69702
+      },
+      {
+        "path": "_decimal.pyd",
+        "size": 325856,
+        "compressed": 147746
+      },
+      {
+        "path": "_elementtree.pyd",
+        "size": 152800,
+        "compressed": 67131
+      },
+      {
+        "path": "_hashlib.pyd",
+        "size": 72928,
+        "compressed": 33810
+      },
+      {
+        "path": "_lzma.pyd",
+        "size": 171232,
+        "compressed": 96840
+      },
+      {
+        "path": "_queue.pyd",
+        "size": 36064,
+        "compressed": 20253
+      },
+      {
+        "path": "_remote_debugging.pyd",
+        "size": 191712,
+        "compressed": 87593
+      },
+      {
+        "path": "_socket.pyd",
+        "size": 89312,
+        "compressed": 43534
+      },
+      {
+        "path": "_sqlite3.pyd",
+        "size": 132832,
+        "compressed": 63357
+      },
+      {
+        "path": "_ssl.pyd",
+        "size": 200928,
+        "compressed": 80677
+      },
+      {
+        "path": "_uuid.pyd",
+        "size": 27872,
+        "compressed": 16161
+      },
+      {
+        "path": "_wmi.pyd",
+        "size": 40160,
+        "compressed": 22049
+      },
+      {
+        "path": "_zstd.pyd",
+        "size": 510688,
+        "compressed": 215865
+      },
+      {
+        "path": "libcrypto-3.dll",
+        "size": 6060280,
+        "compressed": 2186276
+      },
+      {
+        "path": "libffi-8.dll",
+        "size": 39696,
+        "compressed": 23643
+      },
+      {
+        "path": "libssl-3.dll",
+        "size": 1323768,
+        "compressed": 506226
+      },
+      {
+        "path": "msvcp140_1.dll",
+        "size": 35696,
+        "compressed": 18023
+      },
+      {
+        "path": "msvcp140_2.dll",
+        "size": 271800,
+        "compressed": 109782
+      },
+      {
+        "path": "msvcp140.dll",
+        "size": 652136,
+        "compressed": 211509
+      },
+      {
+        "path": "pyexpat.pyd",
+        "size": 228064,
+        "compressed": 107689
+      },
+      {
+        "path": "pyside6.abi3.dll",
+        "size": 261944,
+        "compressed": 122940
+      },
+      {
+        "path": "python3.dll",
+        "size": 76512,
+        "compressed": 26591
+      },
+      {
+        "path": "python315.dll",
+        "size": 7839456,
+        "compressed": 3164099
+      },
+      {
+        "path": "qt6core.dll",
+        "size": 10501944,
+        "compressed": 3858802
+      },
+      {
+        "path": "qt6gui.dll",
+        "size": 9795896,
+        "compressed": 4516981
+      },
+      {
+        "path": "qt6network.dll",
+        "size": 1753912,
+        "compressed": 791809
+      },
+      {
+        "path": "qt6svg.dll",
+        "size": 609592,
+        "compressed": 268204
+      },
+      {
+        "path": "qt6widgets.dll",
+        "size": 6488376,
+        "compressed": 3029095
+      },
+      {
+        "path": "SC4 Icon Studio.exe",
+        "size": 18371072,
+        "compressed": 6506217
+      },
+      {
+        "path": "select.pyd",
+        "size": 32992,
+        "compressed": 18880
+      },
+      {
+        "path": "shiboken6.abi3.dll",
+        "size": 401720,
+        "compressed": 199294
+      },
+      {
+        "path": "sqlite3.dll",
+        "size": 1724128,
+        "compressed": 954863
+      },
+      {
+        "path": "unicodedata.pyd",
+        "size": 753888,
+        "compressed": 370091
+      },
+      {
+        "path": "vcruntime140_1.dll",
+        "size": 50112,
+        "compressed": 27003
+      },
+      {
+        "path": "vcruntime140.dll",
+        "size": 178616,
+        "compressed": 87684
+      }
+    ],
+    "executables": [
+      {
+        "path": "SC4 Icon Studio.exe",
+        "sha256": "4C735F1628269AA4C3978346DFA654782CEF77366CABBCA2322493FE207EED43",
+        "signature": "NotSigned",
+        "signer": null,
+        "description": "SC4 Icon Studio.exe",
+        "product": "SC4 Icon Studio",
+        "version": "0.4.0.0"
+      }
+    ],
+    "imports": "Microsoft (R) COFF/PE Dumper Version 14.52.37032.0\nCopyright (C) Microsoft Corporation.  All rights reserved.\n\n\nDump of file D:\\a\\_temp\\sc4-audit\\blocked-extracted\\SC4 Icon Studio.exe\n\nFile Type: EXECUTABLE IMAGE\n\n  Image has the following dependencies:\n\n    python315.dll\n    KERNEL32.dll\n    VCRUNTIME140.dll\n    api-ms-win-crt-runtime-l1-1-0.dll\n    api-ms-win-crt-string-l1-1-0.dll\n    api-ms-win-crt-heap-l1-1-0.dll\n    api-ms-win-crt-convert-l1-1-0.dll\n    api-ms-win-crt-environment-l1-1-0.dll\n    api-ms-win-crt-stdio-l1-1-0.dll\n    api-ms-win-crt-math-l1-1-0.dll\n    api-ms-win-crt-locale-l1-1-0.dll\n\n  Summary\n\n       58000 .data\n       20000 .pdata\n      761000 .rdata\n        3000 .reloc\n       13000 .rsrc\n      9D9000 .text"
+  },
+  {
+    "label": "previous",
+    "name": "SC4IconStudio-v0.4.0-RC-Windows-x64.zip",
+    "sha256": "8848C2A266A8929E97C4E0533AB0DCC61EEE067E7BA70EFC7F4FA1A2700B3542",
+    "entries": [
+      {
+        "path": "assets/easter-egg/ee_01.webp",
+        "size": 34100,
+        "compressed": 33967
+      },
+      {
+        "path": "assets/easter-egg/ee_02.webp",
+        "size": 24824,
+        "compressed": 24684
+      },
+      {
+        "path": "assets/easter-egg/ee_03.webp",
+        "size": 67304,
+        "compressed": 67183
+      },
+      {
+        "path": "assets/easter-egg/ee_04.webp",
+        "size": 53676,
+        "compressed": 53550
+      },
+      {
+        "path": "assets/easter-egg/ee_05.webp",
+        "size": 88330,
+        "compressed": 88212
+      },
+      {
+        "path": "assets/easter-egg/ee_06.webp",
+        "size": 104216,
+        "compressed": 104107
+      },
+      {
+        "path": "assets/icons/background.rgba",
+        "size": 30976,
+        "compressed": 1119
+      },
+      {
+        "path": "assets/icons/catalog.json",
+        "size": 9340,
+        "compressed": 2210
+      },
+      {
+        "path": "assets/icons/ring0.rgba",
+        "size": 30976,
+        "compressed": 4235
+      },
+      {
+        "path": "assets/icons/ring1.rgba",
+        "size": 30976,
+        "compressed": 4288
+      },
+      {
+        "path": "assets/icons/ring2.rgba",
+        "size": 30976,
+        "compressed": 4304
+      },
+      {
+        "path": "assets/icons/ring3.rgba",
+        "size": 30976,
+        "compressed": 4271
+      },
+      {
+        "path": "assets/icons/ring4.rgba",
+        "size": 30976,
+        "compressed": 4278
+      },
+      {
+        "path": "assets/icons/ringCommercial.rgba",
+        "size": 30976,
+        "compressed": 4259
+      },
+      {
+        "path": "assets/icons/ringIndustrial.rgba",
+        "size": 30976,
+        "compressed": 4268
+      },
+      {
+        "path": "assets/icons/sprites.dat",
+        "size": 906048,
+        "compressed": 151509
+      },
+      {
+        "path": "assets/theme/banner-blended.png",
+        "size": 115335,
+        "compressed": 115375
+      },
+      {
+        "path": "assets/theme/banner-source.png",
+        "size": 112520,
+        "compressed": 112555
+      },
+      {
+        "path": "assets/theme/banner.png",
+        "size": 113572,
+        "compressed": 113607
+      },
+      {
+        "path": "assets/theme/check.svg",
+        "size": 186,
+        "compressed": 142
+      },
+      {
+        "path": "assets/theme/choose.svg",
+        "size": 228,
+        "compressed": 148
+      },
+      {
+        "path": "assets/theme/clear.svg",
+        "size": 169,
+        "compressed": 139
+      },
+      {
+        "path": "assets/theme/exit.svg",
+        "size": 206,
+        "compressed": 156
+      },
+      {
+        "path": "assets/theme/folder.svg",
+        "size": 216,
+        "compressed": 159
+      },
+      {
+        "path": "assets/theme/image.svg",
+        "size": 297,
+        "compressed": 201
+      },
+      {
+        "path": "assets/theme/info.svg",
+        "size": 243,
+        "compressed": 173
+      },
+      {
+        "path": "assets/theme/mail.svg",
+        "size": 257,
+        "compressed": 174
+      },
+      {
+        "path": "assets/theme/mcc-chainlink.webp",
+        "size": 21706,
+        "compressed": 21418
+      },
+      {
+        "path": "assets/theme/mcc-studio-128.png",
+        "size": 17127,
+        "compressed": 17137
+      },
+      {
+        "path": "assets/theme/mcc-studio-16.png",
+        "size": 872,
+        "compressed": 877
+      },
+      {
+        "path": "assets/theme/mcc-studio-24.png",
+        "size": 1685,
+        "compressed": 1690
+      },
+      {
+        "path": "assets/theme/mcc-studio-256.png",
+        "size": 40276,
+        "compressed": 40231
+      },
+      {
+        "path": "assets/theme/mcc-studio-32.png",
+        "size": 2483,
+        "compressed": 2488
+      },
+      {
+        "path": "assets/theme/mcc-studio-48.png",
+        "size": 4771,
+        "compressed": 4776
+      },
+      {
+        "path": "assets/theme/mcc-studio-64.png",
+        "size": 7064,
+        "compressed": 7069
+      },
+      {
+        "path": "assets/theme/mcc-studio-master.png",
+        "size": 228354,
+        "compressed": 225452
+      },
+      {
+        "path": "assets/theme/mcc-studio.ico",
+        "size": 74396,
+        "compressed": 74186
+      },
+      {
+        "path": "assets/theme/metropolitan-art.png",
+        "size": 52769,
+        "compressed": 49011
+      },
+      {
+        "path": "assets/theme/mountain.svg",
+        "size": 234,
+        "compressed": 171
+      },
+      {
+        "path": "assets/theme/pen.svg",
+        "size": 265,
+        "compressed": 193
+      },
+      {
+        "path": "assets/theme/refresh.svg",
+        "size": 267,
+        "compressed": 187
+      },
+      {
+        "path": "assets/theme/save.svg",
+        "size": 232,
+        "compressed": 168
+      },
+      {
+        "path": "assets/theme/search.svg",
+        "size": 200,
+        "compressed": 153
+      },
+      {
+        "path": "assets/theme/settings.svg",
+        "size": 281,
+        "compressed": 199
+      },
+      {
+        "path": "assets/theme/sidebar-source.png",
+        "size": 58740,
+        "compressed": 58760
+      },
+      {
+        "path": "assets/theme/sidebar.png",
+        "size": 59477,
+        "compressed": 59497
+      },
+      {
+        "path": "assets/theme/sparkle.svg",
+        "size": 289,
+        "compressed": 202
+      },
+      {
+        "path": "assets/theme/studio.ico",
+        "size": 80037,
+        "compressed": 79909
+      },
+      {
+        "path": "assets/theme/wordmark-white.webp",
+        "size": 8720,
+        "compressed": 8482
+      },
+      {
+        "path": "assets/theme/wordmark.png",
+        "size": 11880,
+        "compressed": 11885
+      },
+      {
+        "path": "PIL/_avif.pyd",
+        "size": 7890944,
+        "compressed": 4395704
+      },
+      {
+        "path": "PIL/_imaging.pyd",
+        "size": 2654208,
+        "compressed": 1071027
+      },
+      {
+        "path": "PIL/_imagingcms.pyd",
+        "size": 272384,
+        "compressed": 125923
+      },
+      {
+        "path": "PIL/_imagingft.pyd",
+        "size": 2247168,
+        "compressed": 1063412
+      },
+      {
+        "path": "PIL/_webp.pyd",
+        "size": 415744,
+        "compressed": 218526
+      },
+      {
+        "path": "PySide6/qt-plugins/",
+        "size": 0,
+        "compressed": 0
+      },
+      {
+        "path": "PySide6/QtCore.pyd",
+        "size": 3518776,
+        "compressed": 1256222
+      },
+      {
+        "path": "PySide6/QtGui.pyd",
+        "size": 3940664,
+        "compressed": 1409136
+      },
+      {
+        "path": "PySide6/QtNetwork.pyd",
+        "size": 1040184,
+        "compressed": 371309
+      },
+      {
+        "path": "PySide6/QtSvg.pyd",
+        "size": 116536,
+        "compressed": 51214
+      },
+      {
+        "path": "PySide6/QtWidgets.pyd",
+        "size": 4910904,
+        "compressed": 1568053
+      },
+      {
+        "path": "PySide6/qt-plugins/iconengines/qsvgicon.dll",
+        "size": 72504,
+        "compressed": 35621
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qgif.dll",
+        "size": 45368,
+        "compressed": 24941
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qicns.dll",
+        "size": 56632,
+        "compressed": 29859
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qico.dll",
+        "size": 46392,
+        "compressed": 25057
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qjpeg.dll",
+        "size": 592184,
+        "compressed": 206981
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qpdf.dll",
+        "size": 42296,
+        "compressed": 22214
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qsvg.dll",
+        "size": 39736,
+        "compressed": 21242
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qtga.dll",
+        "size": 38712,
+        "compressed": 20637
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qtiff.dll",
+        "size": 991544,
+        "compressed": 353920
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qwbmp.dll",
+        "size": 36664,
+        "compressed": 19606
+      },
+      {
+        "path": "PySide6/qt-plugins/imageformats/qwebp.dll",
+        "size": 565048,
+        "compressed": 285577
+      },
+      {
+        "path": "PySide6/qt-plugins/platforms/qdirect2d.dll",
+        "size": 1083704,
+        "compressed": 483421
+      },
+      {
+        "path": "PySide6/qt-plugins/platforms/qminimal.dll",
+        "size": 62264,
+        "compressed": 25416
+      },
+      {
+        "path": "PySide6/qt-plugins/platforms/qoffscreen.dll",
+        "size": 111416,
+        "compressed": 48509
+      },
+      {
+        "path": "PySide6/qt-plugins/platforms/qwindows.dll",
+        "size": 1004344,
+        "compressed": 447829
+      },
+      {
+        "path": "PySide6/qt-plugins/styles/qmodernwindowsstyle.dll",
+        "size": 240440,
+        "compressed": 114117
+      },
+      {
+        "path": "PySide6/qt-plugins/tls/qcertonlybackend.dll",
+        "size": 103736,
+        "compressed": 48742
+      },
+      {
+        "path": "PySide6/qt-plugins/tls/qopensslbackend.dll",
+        "size": 315192,
+        "compressed": 133079
+      },
+      {
+        "path": "PySide6/qt-plugins/tls/qschannelbackend.dll",
+        "size": 244536,
+        "compressed": 109734
+      },
+      {
+        "path": "shiboken6/msvcp140_1.dll",
+        "size": 27448,
+        "compressed": 15117
+      },
+      {
+        "path": "shiboken6/msvcp140_2.dll",
+        "size": 271672,
+        "compressed": 110123
+      },
+      {
+        "path": "shiboken6/msvcp140_codecvt_ids.dll",
+        "size": 23352,
+        "compressed": 13682
+      },
+      {
+        "path": "shiboken6/msvcp140.dll",
+        "size": 549176,
+        "compressed": 187715
+      },
+      {
+        "path": "shiboken6/Shiboken.pyd",
+        "size": 33080,
+        "compressed": 18474
+      },
+      {
+        "path": "_bz2.pyd",
+        "size": 86240,
+        "compressed": 46418
+      },
+      {
+        "path": "_ctypes.pyd",
+        "size": 144608,
+        "compressed": 69702
+      },
+      {
+        "path": "_decimal.pyd",
+        "size": 325856,
+        "compressed": 147746
+      },
+      {
+        "path": "_elementtree.pyd",
+        "size": 152800,
+        "compressed": 67131
+      },
+      {
+        "path": "_hashlib.pyd",
+        "size": 72928,
+        "compressed": 33810
+      },
+      {
+        "path": "_lzma.pyd",
+        "size": 171232,
+        "compressed": 96840
+      },
+      {
+        "path": "_queue.pyd",
+        "size": 36064,
+        "compressed": 20253
+      },
+      {
+        "path": "_remote_debugging.pyd",
+        "size": 191712,
+        "compressed": 87593
+      },
+      {
+        "path": "_socket.pyd",
+        "size": 89312,
+        "compressed": 43534
+      },
+      {
+        "path": "_sqlite3.pyd",
+        "size": 132832,
+        "compressed": 63357
+      },
+      {
+        "path": "_ssl.pyd",
+        "size": 200928,
+        "compressed": 80677
+      },
+      {
+        "path": "_wmi.pyd",
+        "size": 40160,
+        "compressed": 22049
+      },
+      {
+        "path": "_zstd.pyd",
+        "size": 510688,
+        "compressed": 215865
+      },
+      {
+        "path": "libcrypto-3.dll",
+        "size": 6060280,
+        "compressed": 2186276
+      },
+      {
+        "path": "libffi-8.dll",
+        "size": 39696,
+        "compressed": 23643
+      },
+      {
+        "path": "libssl-3.dll",
+        "size": 1323768,
+        "compressed": 506226
+      },
+      {
+        "path": "msvcp140_1.dll",
+        "size": 35696,
+        "compressed": 18023
+      },
+      {
+        "path": "msvcp140_2.dll",
+        "size": 271800,
+        "compressed": 109782
+      },
+      {
+        "path": "msvcp140.dll",
+        "size": 652136,
+        "compressed": 211509
+      },
+      {
+        "path": "pyexpat.pyd",
+        "size": 228064,
+        "compressed": 107689
+      },
+      {
+        "path": "pyside6.abi3.dll",
+        "size": 261944,
+        "compressed": 122940
+      },
+      {
+        "path": "python3.dll",
+        "size": 76512,
+        "compressed": 26591
+      },
+      {
+        "path": "python315.dll",
+        "size": 7839456,
+        "compressed": 3164099
+      },
+      {
+        "path": "qt6core.dll",
+        "size": 10501944,
+        "compressed": 3858802
+      },
+      {
+        "path": "qt6gui.dll",
+        "size": 9795896,
+        "compressed": 4516981
+      },
+      {
+        "path": "qt6network.dll",
+        "size": 1753912,
+        "compressed": 791809
+      },
+      {
+        "path": "qt6svg.dll",
+        "size": 609592,
+        "compressed": 268204
+      },
+      {
+        "path": "qt6widgets.dll",
+        "size": 6488376,
+        "compressed": 3029095
+      },
+      {
+        "path": "SC4 Icon Studio.exe",
+        "size": 15127552,
+        "compressed": 5496923
+      },
+      {
+        "path": "select.pyd",
+        "size": 32992,
+        "compressed": 18880
+      },
+      {
+        "path": "shiboken6.abi3.dll",
+        "size": 401720,
+        "compressed": 199294
+      },
+      {
+        "path": "sqlite3.dll",
+        "size": 1724128,
+        "compressed": 954863
+      },
+      {
+        "path": "unicodedata.pyd",
+        "size": 753888,
+        "compressed": 370091
+      },
+      {
+        "path": "vcruntime140_1.dll",
+        "size": 50112,
+        "compressed": 27003
+      },
+      {
+        "path": "vcruntime140.dll",
+        "size": 178616,
+        "compressed": 87684
+      }
+    ],
+    "executables": [
+      {
+        "path": "SC4 Icon Studio.exe",
+        "sha256": "B9A608AC1C447766C64A5134F945700B3BB82E358BDB5713985E3344371F76E7",
+        "signature": "NotSigned",
+        "signer": null,
+        "description": "SC4 Icon Studio.exe",
+        "product": "SC4 Icon Studio",
+        "version": "0.4.0.0"
+      }
+    ],
+    "imports": "Microsoft (R) COFF/PE Dumper Version 14.52.37032.0\nCopyright (C) Microsoft Corporation.  All rights reserved.\n\n\nDump of file D:\\a\\_temp\\sc4-audit\\previous-extracted\\SC4 Icon Studio.exe\n\nFile Type: EXECUTABLE IMAGE\n\n  Image has the following dependencies:\n\n    python315.dll\n    KERNEL32.dll\n    VCRUNTIME140.dll\n    api-ms-win-crt-runtime-l1-1-0.dll\n    api-ms-win-crt-string-l1-1-0.dll\n    api-ms-win-crt-heap-l1-1-0.dll\n    api-ms-win-crt-convert-l1-1-0.dll\n    api-ms-win-crt-environment-l1-1-0.dll\n    api-ms-win-crt-stdio-l1-1-0.dll\n    api-ms-win-crt-math-l1-1-0.dll\n    api-ms-win-crt-locale-l1-1-0.dll\n\n  Summary\n\n       4C000 .data\n       19000 .pdata\n      735000 .rdata\n        3000 .reloc\n       13000 .rsrc\n      6F5000 .text"
+  }
+]

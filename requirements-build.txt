@@ -1,3 +1,2 @@
 nuitka==4.4.4
-ordered-set
-zstandard
+ordered-set==4.1.0
