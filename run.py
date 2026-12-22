@@ -108,6 +108,7 @@ if '--smoke-test' in sys.argv:
     for name in ('Settings','About','Report a Problem'):
         d=win.make_dialog(name);assert d
         if name=='About':assert d.egg_trigger
+        if name=='Report a Problem':assert not d.verify.isEnabled() and d.cards[0].check.isChecked()
         d.close()
     assert not callback_errors, '\n'.join(callback_errors)
     Path(sys.argv[sys.argv.index('--smoke-test')+1]).write_text(json.dumps({'status':'passed','python':sys.version,'icons':len(CATALOG['names']),'page_size':25,'checks':['render','trace','export','preview','single-generation','draw-toolbar-splitter','circle-square-switch','draw-edit-save-open-export','dialogs']}),encoding='utf-8')

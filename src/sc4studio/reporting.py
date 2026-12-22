@@ -1,7 +1,6 @@
 """Explicitly configured reporting service protocol; no privileged client secrets."""
-import base64, http.client, json, platform, re, sys
+import base64, platform, re
 from pathlib import Path
-from urllib.parse import urlsplit, quote
 from PySide6.QtCore import qVersion
 from .services import data_dir,log_directory
 
@@ -18,8 +17,10 @@ def redact(text):
     return text
 
 def diagnostics():
-    return {'Application':'SC4 Icon Studio 0.4.0','OS':platform.system()+' '+platform.release(),
-            'Architecture':platform.machine(),'Python':platform.python_version(),'Qt':qVersion()}
+    from . import __version__
+    return {'application_id':'sc4-icon-studio', 'application':'SC4 Icon Studio',
+            'version':__version__, 'os':platform.system()+' '+platform.release(),
+            'os_build':platform.version(), 'architecture':platform.machine(), 'qt':qVersion()}
 
 def recent_logs():
     try:return redact((log_directory()/'studio.log').read_text(encoding='utf-8',errors='replace')[-16000:])
@@ -38,30 +39,20 @@ def attachment(name,data):
 def valid_email(s):
     return len(s)<=254 and bool(re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',s))
 
-class ReportClient:
-    def __init__(self,endpoint):
-        u=urlsplit(endpoint.rstrip('/'))
-        if not u.hostname or u.username or u.password or u.query or u.fragment or (
-            u.scheme!='https' and not (u.scheme=='http' and u.hostname in ('localhost','127.0.0.1','::1'))):
-            raise ValueError('Configure an HTTPS reporting endpoint or a loopback mock.')
-        self.url=u
-    def request(self,method,path,body=None,token=None,task=None):
-        cls=http.client.HTTPSConnection if self.url.scheme=='https' else http.client.HTTPConnection
-        conn=cls(self.url.hostname,self.url.port,timeout=30)
-        if task:task.abort=conn.close;task.check()
-        try:
-            headers={'Content-Type':'application/json'}
-            if token:headers['Authorization']='Bearer '+token
-            conn.request(method,self.url.path+path,json.dumps(body).encode() if body is not None else None,headers)
-            r=conn.getresponse();raw=r.read(1024*1024)
-            if not 200<=r.status<300:raise RuntimeError(f'Reporting service returned HTTP {r.status}. Please retry.')
-            return json.loads(raw)
-        except (OSError,ValueError,http.client.HTTPException) as e:
-            raise RuntimeError('Reporting service unavailable. Please retry.') from e
-        finally:
-            conn.close()
-            if task:task.abort=None
-    def challenge(self,task=None):return self.request('POST','/challenges',{},task=task)
-    def status(self,id,token,task=None):return self.request('GET','/challenges/'+quote(id,safe=''),token=token,task=task)
-    def submit(self,id,token,report,task=None):
-        return self.request('POST','/reports',{'challenge_id':id,'report':report},token,task)
+
+# Live desktop endpoints are not deployed. Enabling requires a reviewed release
+# after the backend advertises the documented protocol.
+REPORTING_ORIGIN = 'https://api.metrocitycentre.com'
+DESKTOP_REPORTING_ENABLED = False
+
+from .reporting_client import ReportingClient as ReportClient
+
+def desktop_client():
+    return ReportClient(REPORTING_ORIGIN, 'sc4-icon-studio', enabled=DESKTOP_REPORTING_ENABLED)
+
+def desktop_report(issue_type, fields, system, logs, attachments):
+    return {'category':issue_type, 'subject':fields['Title *'],
+            'description':fields['Description *'], 'email':fields['Email *'],
+            'diagnostics':system, 'details':{k:v for k,v in fields.items()
+                if k not in ('Title *','Description *','Email *') and v},
+            'logs':logs, 'attachments':attachments}

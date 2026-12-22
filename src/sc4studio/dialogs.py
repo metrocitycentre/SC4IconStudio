@@ -218,7 +218,7 @@ class DiagnosticCard(QFrame):
         self.check=QCheckBox();self.check.setAccessibleName(title);row.addWidget(self.check)
 
 class ReportPreview(MetroDialog):
-    """Reusable three-stage visual wizard. No data is sent or verified."""
+    """Three-stage wizard with a gated central reporting client."""
     def __init__(self,parent):
         super().__init__(parent,'Report a Problem','Help make SC4 Icon Studio better')
         self.resize(1120,760);self.setMinimumSize(850,600)
@@ -239,6 +239,8 @@ class ReportPreview(MetroDialog):
         footer.addWidget(self.back);footer.addWidget(self.next);footer.addWidget(button('Cancel',self.reject))
         self.content.addLayout(footer)
         self.files={};self.challenge=None;self.verified=False;self.busy=False
+        self.submitted=False;self.closed=False
+        self.finished.connect(lambda _:setattr(self,'closed',True))
         self.stage(0)
     def page(self,title):
         w=QWidget();l=QVBoxLayout(w);l.setContentsMargins(18,14,18,14);l.setSpacing(8)
@@ -279,11 +281,12 @@ class ReportPreview(MetroDialog):
         l.addWidget(label('Choose what to include. Review each item before sharing.',True))
         self.cards=[]
         for title,desc,glyph in [
-          ('System details','Application, Windows and Python versions.','info'),
+          ('System details','Application, operating system and Qt versions. Included automatically.','info'),
           ('Application logs','Recent log messages, with common secrets redacted.','save'),
           ('Application screenshot','Capture this application window.','image'),
           ('Supporting attachments','Choose files to include with the report.','folder')]:
             card=DiagnosticCard(title,desc,glyph);self.cards.append(card);l.addWidget(card)
+        self.cards[0].check.setChecked(True);self.cards[0].check.setEnabled(False)
         row=QHBoxLayout()
         row.addWidget(button('Preview diagnostics',self.preview_diagnostics))
         row.addWidget(button('Add files',self.add_files))
@@ -351,6 +354,7 @@ class ReportPreview(MetroDialog):
         from .reporting import diagnostics,recent_logs
         QMessageBox.information(self,'Diagnostic preview','\n'.join(k+': '+v for k,v in diagnostics().items())+'\n\nRecent log\n'+recent_logs()[:4000])
     def review(self):
+        from .reporting import DESKTOP_REPORTING_ENABLED
         w,l=self.page('Review & Submit')
         l.addWidget(label('Report summary'))
         self.summary=QTextEdit();self.summary.setReadOnly(True);self.summary.setMinimumHeight(110);l.addWidget(self.summary)
@@ -361,6 +365,9 @@ class ReportPreview(MetroDialog):
         self.notice=label('Verify in your browser, then confirm your email before an issue is created.',True)
         self.notice.setWordWrap(True);l.addWidget(self.notice)
         self.verify=button('Verify in browser',self.verify_service,'mail');l.addWidget(self.verify)
+        if not DESKTOP_REPORTING_ENABLED:
+            self.notice.setText('Desktop reporting is not enabled by the service yet. No report will be sent.')
+            self.verify.setEnabled(False)
         self.privacy.toggled.connect(lambda _:self.update_submit())
         l.addStretch();return w
     def values(self):
@@ -373,54 +380,64 @@ class ReportPreview(MetroDialog):
     def report(self):
         from .reporting import diagnostics,recent_logs
         return {'type':self.issue_type,'fields':self.values(),
-                'system':diagnostics() if self.cards[0].check.isChecked() else {},
+                'system':diagnostics(),
                 'logs':recent_logs() if self.cards[1].check.isChecked() else '',
                 'attachments':[v for k,v in self.files.items() if
                     (self.cards[2].check.isChecked() if k=='Application screenshot.png' else self.cards[3].check.isChecked())]}
     def client(self):
-        from .reporting import ReportClient
-        return ReportClient(self.parent().settings.report_endpoint)
+        from .reporting import desktop_client
+        return desktop_client()
     def verify_service(self):
         from PySide6.QtGui import QDesktopServices
         from PySide6.QtCore import QUrl
-        try:client=self.client()
-        except ValueError:
-            self.notice.setText('Reporting service is not configured. Export or share your report manually.');return
-        if self.busy:return
+        from .reporting import DESKTOP_REPORTING_ENABLED
+        if not DESKTOP_REPORTING_ENABLED or self.busy or self.submitted:return
+        client=self.client()
         self.busy=True
+        self.verify.setEnabled(False)
         if self.challenge:
-            cid,token=self.challenge
-            def check(t):return client.status(cid,token,t)
+            session=self.challenge
+            def check(t):return client.session_verified(session,t)
             def checked(result):
-                self.busy=False;self.verified=result.get('verified') is True
+                if self.closed:return
+                self.busy=False;self.verify.setEnabled(True);self.verified=result is True
                 self.notice.setText('Human verification complete.' if self.verified else 'Verification pending. Complete it in your browser, then check again.')
                 self.update_submit()
             self.parent().task(check,checked,on_error=self.service_error)
         else:
-            def opened(result):
-                self.busy=False
-                url=QUrl(result['url'])
-                if url.scheme() not in ('https','http'):self.warn('Invalid verification URL.');return
-                self.challenge=(result['id'],result['token'])
-                QDesktopServices.openUrl(url)
+            def opened(session):
+                if self.closed:return
+                self.busy=False;self.verify.setEnabled(True);self.challenge=session
+                if not QDesktopServices.openUrl(QUrl(session.url)):
+                    self.notice.setText('Could not open your browser. Retry verification.');self.challenge=None;return
                 self.verify.setText('Check verification')
                 self.notice.setText('Complete verification in your browser, then check here.')
-            self.parent().task(lambda t:client.challenge(t),opened,on_error=self.service_error)
+            self.parent().task(lambda t:client.start_session(t),opened,on_error=self.service_error)
     def service_error(self,message):
-        self.busy=False;self.notice.setText(message);self.update_submit()
+        if self.closed:return
+        self.busy=False;self.verified=False;self.challenge=None
+        self.verify.setText('Verify in browser');self.verify.setEnabled(True)
+        self.notice.setText(message);self.update_submit()
     def update_submit(self):
+        from .reporting import DESKTOP_REPORTING_ENABLED
         if hasattr(self,'next') and hasattr(self,'privacy'):
             self.next.setEnabled(self.stack.currentIndex()<2 or
-                (self.valid() and self.privacy.isChecked() and self.verified and bool(self.challenge)))
+                (DESKTOP_REPORTING_ENABLED and not self.busy and not self.submitted and
+                 self.valid() and self.privacy.isChecked() and self.verified and bool(self.challenge)))
     def submit(self):
-        if not self.valid() or not self.privacy.isChecked() or not self.verified or not self.challenge:return
-        client=self.client();cid,token=self.challenge;report=self.report()
-        self.next.setEnabled(False)
-        def sent(result):
-            self.verified=False;self.challenge=None
-            self.notice.setText('Confirmation pending. Check your email to complete the report.')
-            self.verify.setText('Verify in browser');self.update_submit()
-        self.parent().task(lambda t:client.submit(cid,token,report,t),sent,on_error=self.service_error)
+        from .reporting import DESKTOP_REPORTING_ENABLED,desktop_report
+        if (not DESKTOP_REPORTING_ENABLED or self.busy or self.submitted or not self.valid()
+                or not self.privacy.isChecked() or not self.verified or not self.challenge):return
+        client=self.client();session=self.challenge;r=self.report()
+        payload=desktop_report(r['type'],r['fields'],r['system'],r['logs'],r['attachments'])
+        self.busy=True;self.update_submit()
+        def sent(tracking):
+            if self.closed:return
+            self.busy=False;self.submitted=True;self.verified=False;self.challenge=None
+            self.verify.setEnabled(False)
+            self.notice.setText('Tracking ID: '+tracking+'\nCheck your email to confirm before an issue is created.')
+            self.update_submit()
+        self.parent().task(lambda t:client.submit(session,payload,t),sent,on_error=self.service_error)
     def stage(self,i):
         current=self.stack.currentIndex()
         if i>current+1:return
