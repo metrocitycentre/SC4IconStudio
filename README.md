@@ -25,7 +25,7 @@ Custom endpoints must use HTTPS, except loopback HTTP for testing. HEAD on the e
 
 ## Diagnostics and settings
 
-Settings, cached Iconify data and rotating logs live in the user's application-data directory. Settings includes an Open Logs button. Logs retain up to 30 daily backups and exclude credentials and prompt bodies. Set `SC4_STUDIO_HOME` to isolate development data. Reporting retains its existing configured-service requirements; live email and GitHub submission require the separate reporting backend.
+Settings, cached Iconify data and rotating logs live in the user's application-data directory. Settings includes an Open Logs button. Logs retain up to 30 daily backups and exclude credentials and prompt bodies. Set `SC4_STUDIO_HOME` to isolate development data. Central desktop reporting is disabled pending the backend protocol. See [Central reporting](docs/CENTRAL-REPORTING.md) for the proposed contract and activation requirements.
 
 ## Run and build locally
 
