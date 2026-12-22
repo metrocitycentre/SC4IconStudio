@@ -101,7 +101,7 @@ jobs:
             $hash = (Get-FileHash $_ -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $(Split-Path $_ -Leaf)"
           } | Set-Content -Path $checksums -Encoding ascii
-          gh release create $tag $exe $win $src $manifest $checksums --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'SC4 Icon Studio v0.4.0 RC1' --prerelease --notes-file docs/RC1-RELEASE-NOTES.md --verify-tag=false
+          gh release create $tag $exe $win $src $manifest $checksums --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'SC4 Icon Studio v0.4.0 RC1' --prerelease --notes-file docs/RC1-RELEASE-NOTES.md
           if ($LASTEXITCODE -ne 0) { throw 'GitHub prerelease publication failed' }
       - uses: actions/upload-artifact@v4
         with:
