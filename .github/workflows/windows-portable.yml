@@ -4,7 +4,7 @@ on:
     branches: [main, refinement/draw-workspace-toolbar, feature/central-reporting-client]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -80,6 +80,29 @@ jobs:
             $env:PATH = $oldPath
             Remove-Item Env:QT_SCALE_FACTOR -ErrorAction SilentlyContinue
           }
+      - name: Publish v0.4.0 RC1 GitHub prerelease
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'v0.4.0-rc.1'
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Output "Release $tag already exists; not replacing published binaries."
+            exit 0
+          }
+          $exe = (Get-Item 'dist-release/SC4 Icon Studio.exe').FullName
+          $win = (Get-Item 'dist-release/*Win64.zip').FullName
+          $src = (Get-Item 'dist-release/*Source.zip').FullName
+          $manifest = (Get-Item 'dist-release/SHA256-MANIFEST.json').FullName
+          $checksums = Join-Path (Resolve-Path dist-release) 'SHA256SUMS.txt'
+          @($exe,$win,$src) | ForEach-Object {
+            $hash = (Get-FileHash $_ -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $(Split-Path $_ -Leaf)"
+          } | Set-Content -Path $checksums -Encoding ascii
+          gh release create $tag $exe $win $src $manifest $checksums --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'SC4 Icon Studio v0.4.0 RC1' --prerelease --notes-file docs/RC1-RELEASE-NOTES.md --verify-tag=false
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub prerelease publication failed' }
       - uses: actions/upload-artifact@v4
         with:
           name: SC4-Icon-Studio-v0.4.0-RC-EXE
